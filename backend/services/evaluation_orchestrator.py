@@ -12,6 +12,7 @@ Coordinates the multi-agent evaluation pipeline:
 from __future__ import annotations
 
 import logging
+import time
 from datetime import datetime
 from typing import Any
 
@@ -84,7 +85,12 @@ class EvaluationOrchestrator:
             result.completed_at = datetime.utcnow()
             return result
 
-        # ── Step 2: Relevance Judge Agent ─────────────────────────
+        # ── Step 2-5: Sequential Execution of 4 Judge Agents ─────
+        # Sequential (not parallel) to avoid simultaneous Gemini API calls
+        # that cause rate-limit errors and return all-zero scores.
+        DELAY = 1.0  # seconds between calls to respect rate limits
+
+        # -- Relevance Agent --
         try:
             rel = self._gemini.evaluate_relevance(
                 submission.question, submission.ai_response, evidence_texts
@@ -99,8 +105,9 @@ class EvaluationOrchestrator:
         except Exception as exc:
             logger.error("Relevance judge failed: %s", exc)
             result.relevance = self._fallback_score("relevance", settings.weight_relevance, str(exc))
+        time.sleep(DELAY)
 
-        # ── Step 3: Accuracy Judge Agent ──────────────────────────
+        # -- Accuracy Agent --
         try:
             acc = self._gemini.evaluate_accuracy(
                 submission.question, submission.ai_response,
@@ -116,8 +123,9 @@ class EvaluationOrchestrator:
         except Exception as exc:
             logger.error("Accuracy judge failed: %s", exc)
             result.accuracy = self._fallback_score("accuracy", settings.weight_accuracy, str(exc))
+        time.sleep(DELAY)
 
-        # ── Step 4: Hallucination Detection Agent ─────────────────
+        # -- Hallucination Agent --
         try:
             hal = self._gemini.evaluate_hallucination(
                 submission.question, submission.ai_response,
@@ -138,8 +146,10 @@ class EvaluationOrchestrator:
         except Exception as exc:
             logger.error("Hallucination agent failed: %s", exc)
             result.hallucination = self._fallback_score("hallucination", settings.weight_hallucination, str(exc))
+            result.hallucination_level = HallucinationLevel.NONE
+        time.sleep(DELAY)
 
-        # ── Step 5: Completeness Judge Agent ──────────────────────
+        # -- Completeness Agent --
         try:
             comp = self._gemini.evaluate_completeness(
                 submission.question, submission.ai_response,
@@ -172,11 +182,15 @@ class EvaluationOrchestrator:
     # ── Helpers ───────────────────────────────────────────────────
 
     def _compute_overall_score(self, result: EvaluationResult) -> float:
-        """Weighted average of all dimension scores."""
+        """Weighted average of all dimension scores, skipping failed agents."""
         total_weight = 0.0
         weighted_sum = 0.0
         for dim in [result.relevance, result.accuracy, result.hallucination, result.completeness]:
             if dim:
+                # Skip dimensions where the agent failed (fallback explanation marker)
+                if "Agent temporarily unavailable" in (dim.explanation or ""):
+                    logger.warning("Skipping failed dimension '%s' from score calculation.", dim.dimension)
+                    continue
                 weighted_sum += dim.score * dim.weight
                 total_weight += dim.weight
         if total_weight == 0:
@@ -210,11 +224,12 @@ class EvaluationOrchestrator:
 
     @staticmethod
     def _fallback_score(dimension: str, weight: float, error: str) -> DimensionScore:
+        """Return a neutral score when an agent fails — never 0.0 to avoid punishing the overall score."""
         return DimensionScore(
             dimension=dimension,
-            score=0.0,
+            score=5.0,  # Neutral mid-point; excluded from calculation if skipping is enabled
             weight=weight,
-            explanation=f"Evaluation failed: {error[:200]}",
+            explanation=f"Agent temporarily unavailable: {error[:200]}",
             evidence=[],
         )
 

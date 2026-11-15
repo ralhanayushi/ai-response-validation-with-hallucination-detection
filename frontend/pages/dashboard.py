@@ -1,8 +1,7 @@
 """Dashboard home page."""
 import streamlit as st
 import httpx
-
-API_BASE = "http://localhost:8000/api/v1"
+from frontend.config import API_BASE
 
 
 def render():

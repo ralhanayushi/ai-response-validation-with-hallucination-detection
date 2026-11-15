@@ -17,7 +17,7 @@ class Settings(BaseSettings):
 
     # Gemini
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.0-flash"
+    gemini_model: str = "gemini-flash-lite-latest"
 
     # Embeddings
     embedding_model: str = "all-MiniLM-L6-v2"

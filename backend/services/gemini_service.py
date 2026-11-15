@@ -215,25 +215,35 @@ class GeminiService:
 
     def _parse_dimension_response(self, raw: str, dimension: str) -> dict[str, Any]:
         """Parse the structured LLM response into a dict."""
+        import re
         result: dict[str, Any] = {
             "score": 5.0,
             "explanation": raw,
             "evidence_used": [],
             "raw": raw,
         }
-        for line in raw.split("\n"):
-            line = line.strip()
-            if line.startswith("SCORE:"):
-                try:
-                    result["score"] = float(line.split(":", 1)[1].strip())
-                except ValueError:
-                    pass
-            elif line.startswith("EXPLANATION:"):
-                result["explanation"] = line.split(":", 1)[1].strip()
-            elif line.startswith("EVIDENCE_USED:") or line.startswith("MISSING_ASPECTS:") or \
-                 line.startswith("HALLUCINATED_CLAIMS:"):
-                val = line.split(":", 1)[1].strip()
-                result["evidence_used"] = [v.strip() for v in val.split(",") if v.strip() != "none"]
+
+        # Match score pattern e.g. "SCORE: 8.5", "**SCORE:** 8/10", "Score: 7"
+        score_match = re.search(r"SCORE[:\s\*]*(\d+(?:\.\d+)?)", raw, re.IGNORECASE)
+        if score_match:
+            try:
+                result["score"] = float(score_match.group(1))
+            except (ValueError, IndexError):
+                pass
+
+        # Match explanation pattern e.g. "EXPLANATION: ..." or "**EXPLANATION:** ..."
+        exp_match = re.search(r"EXPLANATION[:\s\*]*(.*?)(?=(?:EVIDENCE_USED|MISSING_ASPECTS|HALLUCINATED_CLAIMS|HALLUCINATION_LEVEL|\Z))", raw, re.IGNORECASE | re.DOTALL)
+        if exp_match and exp_match.group(1).strip():
+            result["explanation"] = exp_match.group(1).strip().strip("*").strip()
+
+        # Match evidence / lists
+        for marker in ["EVIDENCE_USED", "MISSING_ASPECTS", "HALLUCINATED_CLAIMS"]:
+            m = re.search(rf"{marker}[:\s\*]*(.*?)(?=(?:EXPLANATION|SCORE|HALLUCINATION_LEVEL|\Z))", raw, re.IGNORECASE | re.DOTALL)
+            if m and m.group(1).strip():
+                val = m.group(1).strip().strip("*").strip()
+                result["evidence_used"] = [v.strip().lstrip("-*• ") for v in val.split("\n") if v.strip() and v.strip().lower() != "none"]
+                break
+
         return result
 
 

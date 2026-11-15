@@ -1,0 +1,38 @@
+# Deployment requirements (Render backend + Streamlit Cloud frontend)
+# Trimmed to remove unused heavy packages that slow cold starts.
+
+# Web Framework
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
+python-multipart==0.0.12
+
+# Frontend
+streamlit==1.40.1
+
+# Pydantic & Configuration
+pydantic==2.10.1
+pydantic-settings==2.6.1
+python-dotenv==1.0.1
+
+# LLM - Google Gemini
+google-genai==1.0.0
+
+# Embeddings & Vector Store
+sentence-transformers==3.3.1
+chromadb==0.5.20
+
+# NLP & Data
+huggingface-hub==0.26.3
+datasets==3.1.0
+numpy==1.26.4
+pandas==2.2.3
+tiktoken==0.8.0
+
+# Database
+sqlalchemy==2.0.36
+aiosqlite==0.20.0
+
+# Utilities
+httpx==0.27.2
+rich==13.9.4
+tqdm==4.67.1
