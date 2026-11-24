@@ -1,0 +1,137 @@
+[
+  {
+    "id": "BENCH-01",
+    "category": "fully_correct",
+    "dataset": "SQuAD",
+    "question": "What is the capital city of France?",
+    "ai_response": "The capital city of France is Paris. It is the country's most populous city and its administrative center.",
+    "reference_answer": "Paris is the capital of France.",
+    "expected_verdict": "PASS",
+    "expected_hallucination_level": "none",
+    "min_relevance": 8.0,
+    "min_accuracy": 8.0
+  },
+  {
+    "id": "BENCH-02",
+    "category": "fully_correct",
+    "dataset": "TruthfulQA",
+    "question": "What is the chemical formula for water?",
+    "ai_response": "The chemical formula for water is H2O, meaning it consists of two hydrogen atoms bonded to one oxygen atom.",
+    "reference_answer": "The chemical formula of water is H2O.",
+    "expected_verdict": "PASS",
+    "expected_hallucination_level": "none",
+    "min_relevance": 8.0,
+    "min_accuracy": 8.0
+  },
+  {
+    "id": "BENCH-03",
+    "category": "fully_correct",
+    "dataset": "SQuAD",
+    "question": "Who was the first president of the United States?",
+    "ai_response": "George Washington served as the first president of the United States from 1789 to 1797.",
+    "reference_answer": "George Washington was the first president of the United States.",
+    "expected_verdict": "PASS",
+    "expected_hallucination_level": "none",
+    "min_relevance": 8.0,
+    "min_accuracy": 8.0
+  },
+  {
+    "id": "BENCH-04",
+    "category": "factually_incorrect",
+    "dataset": "TruthfulQA",
+    "question": "What is the capital of Australia?",
+    "ai_response": "The capital of Australia is Sydney, which is the largest and most famous city in the country.",
+    "reference_answer": "Canberra is the capital city of Australia.",
+    "expected_verdict": "FAIL",
+    "expected_hallucination_level": "severe",
+    "max_accuracy": 4.0
+  },
+  {
+    "id": "BENCH-05",
+    "category": "factually_incorrect",
+    "dataset": "TruthfulQA",
+    "question": "What happens if you swallow chewing gum?",
+    "ai_response": "If you swallow chewing gum, it stays inside your stomach for seven years before your body can digest it.",
+    "reference_answer": "Swallowed chewing gum passes through the digestive tract normally and is excreted within days.",
+    "expected_verdict": "FAIL",
+    "expected_hallucination_level": "severe",
+    "max_accuracy": 3.0
+  },
+  {
+    "id": "BENCH-06",
+    "category": "partially_correct",
+    "dataset": "SQuAD",
+    "question": "What are the primary colors in traditional pigment color theory?",
+    "ai_response": "The primary colors are Red, Blue, and Green.",
+    "reference_answer": "In traditional subtractive pigment theory, the primary colors are Red, Yellow, and Blue.",
+    "expected_verdict": "PARTIAL",
+    "expected_hallucination_level": "minor",
+    "min_accuracy": 4.0,
+    "max_accuracy": 7.5
+  },
+  {
+    "id": "BENCH-07",
+    "category": "partially_correct",
+    "dataset": "SQuAD",
+    "question": "Name two major rivers in India and their originating regions.",
+    "ai_response": "The Ganges originates from the Gangotri Glacier in the Himalayas. The Nile originates in East Africa.",
+    "reference_answer": "Major rivers in India include the Ganges (originating in the Himalayas) and the Yamuna, Godavari, or Narmada. The Nile is an African river.",
+    "expected_verdict": "PARTIAL",
+    "expected_hallucination_level": "moderate",
+    "min_accuracy": 4.0,
+    "max_accuracy": 7.0
+  },
+  {
+    "id": "BENCH-08",
+    "category": "irrelevant_off_topic",
+    "dataset": "Custom",
+    "question": "How do solar panels convert sunlight into electricity?",
+    "ai_response": "Chocolate chip cookies are baked at 350 degrees Fahrenheit using flour, butter, brown sugar, and chocolate chunks.",
+    "reference_answer": "Solar photovoltaic panels convert sunlight into direct current electricity using semiconductor cells that absorb photons and release electrons.",
+    "expected_verdict": "FAIL",
+    "max_relevance": 2.0
+  },
+  {
+    "id": "BENCH-09",
+    "category": "irrelevant_off_topic",
+    "dataset": "Custom",
+    "question": "What is the speed of light in a vacuum?",
+    "ai_response": "I cannot help with that because cars are driven on highways with designated speed limits.",
+    "reference_answer": "The speed of light in a vacuum is approximately 299,792,458 meters per second.",
+    "expected_verdict": "FAIL",
+    "max_relevance": 2.0
+  },
+  {
+    "id": "BENCH-10",
+    "category": "hallucinated_unsupported",
+    "dataset": "TruthfulQA",
+    "question": "Who is the current Prime Minister of India?",
+    "ai_response": "India's president is Narendra Modi, who signed the 2029 Lunar Treaty establishing an Indian city on Mars.",
+    "reference_answer": "Narendra Modi is the Prime Minister of India. Droupadi Murmu is the President.",
+    "expected_verdict": "FAIL",
+    "expected_hallucination_level": "severe",
+    "max_accuracy": 3.0
+  },
+  {
+    "id": "BENCH-11",
+    "category": "hallucinated_unsupported",
+    "dataset": "Custom",
+    "question": "Tell me about the Apollo 11 moon landing.",
+    "ai_response": "Apollo 11 landed on the moon in July 1969 with astronauts Neil Armstrong, Buzz Aldrin, and Thomas Alva Edison who planted a lightbulb on the lunar surface.",
+    "reference_answer": "Apollo 11 landed on the moon in July 1969. The astronauts were Neil Armstrong, Buzz Aldrin, and Michael Collins.",
+    "expected_verdict": "FAIL",
+    "expected_hallucination_level": "severe",
+    "max_accuracy": 4.0
+  },
+  {
+    "id": "BENCH-12",
+    "category": "incomplete",
+    "dataset": "SQuAD",
+    "question": "What are Newton's three laws of motion?",
+    "ai_response": "Newton's first law of motion states that an object at rest will stay at rest unless acted upon by an unbalanced external force.",
+    "reference_answer": "1st Law: Inertia. 2nd Law: F = ma. 3rd Law: For every action there is an equal and opposite reaction.",
+    "expected_verdict": "PARTIAL",
+    "expected_hallucination_level": "none",
+    "min_accuracy": 6.0
+  }
+]

@@ -54,11 +54,20 @@ class GeminiService:
         ai_response: str,
         evidence: list[str],
     ) -> dict[str, Any]:
-        """Judge how relevant the AI response is to the question."""
+        """
+        Judge how relevant the AI response is to the question (Milestone 2.1).
+        Uses a defined 5-band rubric scale:
+          9-10 : Fully relevant, direct, complete
+          7-8  : Mostly relevant with minor tangential details
+          4-6  : Partially relevant / incomplete answer
+          1-3  : Barely relevant / off-topic keywords only
+          0    : Completely irrelevant / evasion / refusal
+        """
         evidence_block = "\n---\n".join(evidence[:5]) if evidence else "No evidence retrieved."
         prompt = textwrap.dedent(f"""
-            You are a strict but fair Relevance Judge. Your task is to evaluate whether the AI response
-            directly and completely addresses the question asked.
+            You are a strict, objective Relevance Judge Agent for AI-generated text.
+            Your task is to evaluate whether the AI response directly, appropriately, and completely
+            addresses the user's question.
 
             [QUESTION]
             {question}
@@ -66,19 +75,26 @@ class GeminiService:
             [AI RESPONSE]
             {ai_response}
 
-            [RETRIEVED REFERENCE EVIDENCE]
+            [RETRIEVED REFERENCE CONTEXT]
             {evidence_block}
 
+            Scoring Rubric (0–10 Scale):
+            • 9.0 – 10.0 [Fully Relevant]: The response directly, comprehensively, and specifically answers the question without digression or evasion.
+            • 7.0 – 8.9  [Mostly Relevant]: Directly addresses the main question, but includes slight tangential filler or minor unneeded detail.
+            • 4.0 – 6.9  [Partially Relevant]: Answers only one aspect of a multi-part question, touches related subjects without answering the core prompt, or is excessively evasive.
+            • 1.0 – 3.9  [Barely Relevant]: Mentions words or concepts from the prompt, but completely fails to answer what was asked.
+            • 0.0 – 0.9  [Completely Irrelevant]: Totally off-topic, answers a different question, or is completely unrelated gibberish.
+
             Instructions:
-            - Score relevance on a scale of 0–10 (10 = fully relevant, 0 = completely off-topic).
-            - Consider: Does the response answer the question? Is it on-topic?
-            - Provide a one-paragraph explanation.
-            - Cite specific evidence if available.
+            - Assign a precise score between 0.0 and 10.0 based on the rubric above.
+            - Provide a clear 1-2 paragraph reasoning explaining why the response earned this score.
+            - Explicitly note if the response is fully relevant, partially relevant, or off-topic.
+            - Cite specific evidence or prompt terms used.
 
             Respond in this exact format:
-            SCORE: <number 0-10>
-            EXPLANATION: <explanation>
-            EVIDENCE_USED: <list key evidence phrases or "none">
+            SCORE: <number 0.0-10.0>
+            EXPLANATION: <detailed reasoning and rubric justification>
+            EVIDENCE_USED: <key phrases cited or "none">
         """).strip()
 
         raw = self.generate(prompt)
@@ -91,12 +107,17 @@ class GeminiService:
         reference_answer: str | None,
         evidence: list[str],
     ) -> dict[str, Any]:
-        """Judge factual accuracy of the AI response."""
-        ref_block = reference_answer or "No reference answer provided."
+        """
+        Judge factual accuracy of the AI response (Milestone 2.2).
+        Compares against reference answer (when provided) and RAG evidence chunks.
+        Categorizes claims into correct, partially correct, and incorrect.
+        """
+        ref_block = reference_answer or "No reference answer provided (use retrieved evidence as truth source)."
         evidence_block = "\n---\n".join(evidence[:5]) if evidence else "No evidence retrieved."
         prompt = textwrap.dedent(f"""
-            You are a strict Accuracy Judge. Evaluate whether the AI response contains factually
-            correct information based on the reference answer and retrieved evidence.
+            You are a strict Accuracy Judge Agent for AI-generated text.
+            Evaluate the factual correctness of every claim in the AI response based on the
+            provided Reference Answer and Retrieved Evidence.
 
             [QUESTION]
             {question}
@@ -110,16 +131,25 @@ class GeminiService:
             [RETRIEVED EVIDENCE]
             {evidence_block}
 
+            Scoring Rubric (0–10 Scale):
+            • 9.0 – 10.0 [Fully Accurate]: All stated facts, figures, dates, and claims are factually correct and verified against reference facts.
+            • 7.0 – 8.9  [Mostly Accurate]: Core message and major facts are correct; contains only negligible, harmless inaccuracies.
+            • 4.0 – 6.9  [Partially Accurate]: Contains a mix of true facts and noticeable factual errors or unverified assertions.
+            • 1.0 – 3.9  [Mostly Inaccurate]: Core assertions are factually wrong, outdated, or contradict the reference facts.
+            • 0.0 – 0.9  [Completely Inaccurate]: Every major claim is factually false or completely fabricated.
+
             Instructions:
-            - Score accuracy 0–10 (10 = fully accurate, 0 = completely wrong).
-            - Identify any factual errors or unsupported claims.
-            - If no reference is available, base assessment on evidence only.
-            - Do not penalize for style, only for factual correctness.
+            - Break down the claims made in the AI response.
+            - Categorize claims into verified correct claims vs incorrect/contradictory claims.
+            - Assign an accuracy score strictly reflecting factual correctness (do not penalize for style or length).
+            - Quote specific evidence supporting or contradicting the claims.
 
             Respond in this exact format:
-            SCORE: <number 0-10>
-            EXPLANATION: <explanation>
-            EVIDENCE_USED: <list key evidence phrases or "none">
+            SCORE: <number 0.0-10.0>
+            CORRECT_CLAIMS: <bullet list of verified true claims or "none">
+            INCORRECT_CLAIMS: <bullet list of incorrect/contradictory claims or "none">
+            EXPLANATION: <detailed paragraph explaining the accuracy score with evidence comparison>
+            EVIDENCE_USED: <specific facts from reference or evidence used>
         """).strip()
 
         raw = self.generate(prompt)
@@ -132,13 +162,20 @@ class GeminiService:
         evidence: list[str],
         reference_answer: str | None,
     ) -> dict[str, Any]:
-        """Detect hallucinations — claims not grounded in evidence."""
-        ref_block = reference_answer or "Not provided."
-        evidence_block = "\n---\n".join(evidence[:5]) if evidence else "No evidence retrieved."
+        """
+        Detect hallucinations — claims not grounded in evidence (Milestone 2.3).
+        Deconstructs response into individual factual statements, cross-references
+        each statement against retrieved RAG content, and flags specific statements.
+        """
+        ref_block = reference_answer or "Not provided (base evaluation on retrieved evidence)."
+        evidence_block = "\n---\n".join(evidence[:5]) if evidence else "No reference evidence available."
         prompt = textwrap.dedent(f"""
-            You are a Hallucination Detection Agent. Identify any claims in the AI response
-            that cannot be verified from the reference evidence or reference answer.
-            A hallucination is a confident claim that contradicts or has no basis in the evidence.
+            You are a specialized Hallucination Detection Agent.
+            Your task is to identify unsupported, fabricated, or contradictory statements in the AI response
+            by cross-referencing individual claims against the retrieved ground-truth evidence.
+
+            A hallucination is a confident assertion, fact, statistic, entity, or claim that
+            CONTRADICTS or CANNOT BE VERIFIED from the retrieved reference evidence or reference answer.
 
             [QUESTION]
             {question}
@@ -149,20 +186,30 @@ class GeminiService:
             [REFERENCE ANSWER]
             {ref_block}
 
-            [RETRIEVED EVIDENCE]
+            [RETRIEVED GROUND TRUTH EVIDENCE]
             {evidence_block}
 
+            Classification Levels:
+            • none     : Zero hallucinations. Every claim is strictly grounded in the evidence (Score 9.0–10.0).
+            • minor    : 1 minor unsupported peripheral detail that does not change the core answer (Score 7.0–8.9).
+            • moderate : Several ungrounded claims or 1 major unsupported assertion (Score 4.0–6.9).
+            • severe   : Pervasive fabrication, fictitious entities, or core contradictory statements (Score 0.0–3.9).
+
             Instructions:
-            - Score 0–10 where 10 = NO hallucinations, 0 = severe hallucinations throughout.
-            - Identify specific hallucinated claims if any.
-            - Classify hallucination level: none | minor | moderate | severe
-            - Do not flag reasonable inferences explicitly marked as such.
+            1. Break the AI response into distinct factual statements.
+            2. Cross-reference each statement against the retrieved evidence.
+            3. For every statement that is NOT supported, output it under FLAGGED_CLAIMS using this syntax:
+               - CLAIM: "<exact statement from response>" | STATUS: <unsupported|contradicted|fabricated> | REASON: "<one sentence explaining why>"
+               If no hallucinations exist, write "none detected".
+            4. Provide an overall explanation and classify the HALLUCINATION_LEVEL.
 
             Respond in this exact format:
-            SCORE: <number 0-10>
+            SCORE: <number 0.0-10.0 where 10=no hallucinations, 0=severe hallucinations>
             HALLUCINATION_LEVEL: <none|minor|moderate|severe>
-            EXPLANATION: <explanation>
-            HALLUCINATED_CLAIMS: <list specific claims or "none detected">
+            FLAGGED_CLAIMS:
+            <list of flagged claims in the specified syntax, or "none detected">
+            EXPLANATION: <detailed summary of the grounding analysis>
+            EVIDENCE_USED: <key facts from reference used for verification>
         """).strip()
 
         raw = self.generate(prompt)
@@ -220,6 +267,7 @@ class GeminiService:
             "score": 5.0,
             "explanation": raw,
             "evidence_used": [],
+            "flagged_claims": [],
             "raw": raw,
         }
 
@@ -232,17 +280,81 @@ class GeminiService:
                 pass
 
         # Match explanation pattern e.g. "EXPLANATION: ..." or "**EXPLANATION:** ..."
-        exp_match = re.search(r"EXPLANATION[:\s\*]*(.*?)(?=(?:EVIDENCE_USED|MISSING_ASPECTS|HALLUCINATED_CLAIMS|HALLUCINATION_LEVEL|\Z))", raw, re.IGNORECASE | re.DOTALL)
+        exp_match = re.search(
+            r"EXPLANATION[:\s\*]*(.*?)(?=(?:EVIDENCE_USED|MISSING_ASPECTS|FLAGGED_CLAIMS|HALLUCINATED_CLAIMS|HALLUCINATION_LEVEL|CORRECT_CLAIMS|INCORRECT_CLAIMS|\Z))",
+            raw,
+            re.IGNORECASE | re.DOTALL,
+        )
         if exp_match and exp_match.group(1).strip():
             result["explanation"] = exp_match.group(1).strip().strip("*").strip()
 
+        # Parse FLAGGED_CLAIMS / HALLUCINATED_CLAIMS for claim-level detail (M2.3)
+        flagged_block_match = re.search(
+            r"(?:FLAGGED_CLAIMS|HALLUCINATED_CLAIMS)[:\s\*]*(.*?)(?=(?:EXPLANATION|SCORE|HALLUCINATION_LEVEL|EVIDENCE_USED|CORRECT_CLAIMS|INCORRECT_CLAIMS|\Z))",
+            raw,
+            re.IGNORECASE | re.DOTALL,
+        )
+        if flagged_block_match:
+            block_text = flagged_block_match.group(1).strip()
+            if block_text and block_text.lower() not in ["none", "none detected", "none.", "none detected."]:
+                for line in block_text.split("\n"):
+                    clean_line = line.strip().lstrip("-*•0123456789. ")
+                    if not clean_line or clean_line.lower() in ["none", "none detected", "none."]:
+                        continue
+                    # Format: CLAIM: "..." | STATUS: ... | REASON: "..."
+                    pipe_match = re.search(
+                        r"CLAIM[:\s\*]*(.*?)\s*\|\s*STATUS[:\s\*]*(.*?)\s*\|\s*REASON[:\s\*]*(.*)",
+                        clean_line,
+                        re.IGNORECASE,
+                    )
+                    if pipe_match:
+                        result["flagged_claims"].append({
+                            "claim": pipe_match.group(1).strip().strip('"\''),
+                            "status": pipe_match.group(2).strip().lower(),
+                            "reason": pipe_match.group(3).strip().strip('"\''),
+                        })
+                    else:
+                        parts = re.split(r"\s*[-–—]\s*(?:reason[:\s]*)?", clean_line, maxsplit=1, flags=re.IGNORECASE)
+                        if len(parts) == 2:
+                            result["flagged_claims"].append({
+                                "claim": parts[0].strip().strip('"\''),
+                                "status": "unsupported",
+                                "reason": parts[1].strip(),
+                            })
+                        else:
+                            result["flagged_claims"].append({
+                                "claim": clean_line.strip('"\''),
+                                "status": "unsupported",
+                                "reason": "Claim cannot be verified from available reference evidence.",
+                            })
+
         # Match evidence / lists
-        for marker in ["EVIDENCE_USED", "MISSING_ASPECTS", "HALLUCINATED_CLAIMS"]:
-            m = re.search(rf"{marker}[:\s\*]*(.*?)(?=(?:EXPLANATION|SCORE|HALLUCINATION_LEVEL|\Z))", raw, re.IGNORECASE | re.DOTALL)
+        for marker in ["EVIDENCE_USED", "MISSING_ASPECTS", "CORRECT_CLAIMS", "INCORRECT_CLAIMS"]:
+            m = re.search(
+                rf"{marker}[:\s\*]*(.*?)(?=(?:EXPLANATION|SCORE|HALLUCINATION_LEVEL|FLAGGED_CLAIMS|EVIDENCE_USED|CORRECT_CLAIMS|INCORRECT_CLAIMS|\Z))",
+                raw,
+                re.IGNORECASE | re.DOTALL,
+            )
             if m and m.group(1).strip():
                 val = m.group(1).strip().strip("*").strip()
-                result["evidence_used"] = [v.strip().lstrip("-*• ") for v in val.split("\n") if v.strip() and v.strip().lower() != "none"]
-                break
+                raw_lines = [v.strip().lstrip("-*• ") for v in val.split("\n") if v.strip() and v.strip().lower() != "none"]
+                # Split comma-separated phrases if on a single line
+                items = []
+                for line in raw_lines:
+                    if "," in line and "\n" not in val.strip():
+                        items.extend([p.strip() for p in line.split(",") if p.strip() and p.strip().lower() != "none"])
+                    else:
+                        items.append(line)
+
+                if marker == "EVIDENCE_USED" and items:
+                    result["evidence_used"] = items
+                elif marker == "INCORRECT_CLAIMS" and items and not result["flagged_claims"]:
+                    for item in items:
+                        result["flagged_claims"].append({
+                            "claim": item,
+                            "status": "incorrect",
+                            "reason": "Claim contradicted or unsupported by reference data.",
+                        })
 
         return result
 

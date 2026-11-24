@@ -119,6 +119,7 @@ class EvaluationOrchestrator:
                 weight=settings.weight_accuracy,
                 explanation=acc["explanation"],
                 evidence=acc.get("evidence_used", []),
+                flagged_claims=acc.get("flagged_claims", []),
             )
         except Exception as exc:
             logger.error("Accuracy judge failed: %s", exc)
@@ -131,12 +132,15 @@ class EvaluationOrchestrator:
                 submission.question, submission.ai_response,
                 evidence_texts, submission.reference_answer,
             )
+            flagged = hal.get("flagged_claims", [])
+            result.flagged_claims = flagged
             result.hallucination = DimensionScore(
                 dimension="hallucination",
                 score=hal["score"],
                 weight=settings.weight_hallucination,
                 explanation=hal["explanation"],
                 evidence=hal.get("evidence_used", []),
+                flagged_claims=flagged,
             )
             level_str = hal.get("hallucination_level", "none")
             try:
@@ -220,6 +224,8 @@ class EvaluationOrchestrator:
                 parts.append(f"• {dim.dimension.capitalize()}: {dim.score}/10 — {dim.explanation[:120]}")
         if result.hallucination_level:
             parts.append(f"• Hallucination Level: {result.hallucination_level.value.upper()}")
+        if result.flagged_claims:
+            parts.append(f"• Flagged Hallucinated Claims: {len(result.flagged_claims)} statement(s) identified")
         return "\n".join(parts)
 
     @staticmethod

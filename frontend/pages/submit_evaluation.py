@@ -169,11 +169,23 @@ def _display_result(result: dict):
             else:
                 st.metric(f"{icon} {dim.capitalize()}", "N/A")
 
-    # Hallucination level
+    # Hallucination level & Flagged Claims (Milestone 2.3)
     hal_level = result.get("hallucination_level")
     if hal_level:
-        level_icons = {"none": "🟢 None", "minor": "🟡 Minor", "moderate": "🟠 Moderate", "severe": "🔴 Severe"}
+        level_icons = {"none": "🟢 None (Well-Grounded)", "minor": "🟡 Minor Hallucinations", "moderate": "🟠 Moderate Hallucinations", "severe": "🔴 Severe Hallucinations"}
         st.markdown(f"**Detected Hallucination Level:** {level_icons.get(hal_level, hal_level.upper())}")
+
+    flagged = result.get("flagged_claims", [])
+    if flagged:
+        st.subheader("🚩 Specific Flagged Hallucinated / Unsupported Claims")
+        for i, item in enumerate(flagged, 1):
+            claim_text = item.get("claim", "")
+            status_text = item.get("status", "unsupported").upper()
+            reason_text = item.get("reason", "")
+            st.warning(
+                f"**Claim #{i} [{status_text}]:** \"{claim_text}\"\n\n"
+                f"🔎 *Reason:* {reason_text}"
+            )
 
     # Evidence
     evidence = result.get("retrieved_evidence", [])

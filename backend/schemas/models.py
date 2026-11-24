@@ -71,6 +71,10 @@ class DimensionScore(BaseModel):
     weight: float = Field(..., ge=0.0, le=1.0)
     explanation: str
     evidence: list[str] = Field(default_factory=list)
+    flagged_claims: list[dict[str, str]] = Field(
+        default_factory=list,
+        description="Detailed claim-level analysis (e.g. claim, status, reason)"
+    )
 
 
 class EvidenceChunk(BaseModel):
@@ -101,6 +105,10 @@ class EvaluationResult(BaseModel):
     overall_score: float | None = Field(None, ge=0.0, le=10.0)
     verdict: Verdict | None = None
     hallucination_level: HallucinationLevel | None = None
+    flagged_claims: list[dict[str, str]] = Field(
+        default_factory=list,
+        description="Specific hallucinated or unsupported claims detected"
+    )
     summary: str | None = None
 
     # Evidence

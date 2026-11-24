@@ -2,13 +2,60 @@
 AI Response Validation System — Streamlit Frontend
 Multi-page dashboard for the AI evaluation platform (M1.3 - Evaluation Input Module)
 """
+import os
 import sys
+import threading
+import time
 from pathlib import Path
 
+import httpx
 import streamlit as st
 
 # Project root on path
 sys.path.insert(0, str(Path(__file__).parent.parent))
+
+# Propagate Streamlit secrets to os.environ for backend services (Gemini API key, etc.)
+try:
+    for k, v in st.secrets.items():
+        if isinstance(v, str) and k not in os.environ:
+            os.environ[k] = v
+except Exception:
+    pass
+
+
+@st.cache_resource
+def ensure_backend_running():
+    """Ensure FastAPI backend is running (works automatically in Streamlit Cloud)."""
+    try:
+        r = httpx.get("http://127.0.0.1:8000/api/v1/health", timeout=1.0)
+        if r.status_code == 200:
+            return True
+    except Exception:
+        pass
+
+    def _run_server():
+        try:
+            import uvicorn
+            from backend.main import app as fastapi_app
+            uvicorn.run(fastapi_app, host="127.0.0.1", port=8000, log_level="warning")
+        except Exception as e:
+            print(f"Error starting background backend: {e}")
+
+    server_thread = threading.Thread(target=_run_server, daemon=True)
+    server_thread.start()
+
+    # Wait up to 10 seconds for backend to become healthy
+    for _ in range(20):
+        try:
+            r = httpx.get("http://127.0.0.1:8000/api/v1/health", timeout=0.5)
+            if r.status_code == 200:
+                return True
+        except Exception:
+            time.sleep(0.5)
+    return False
+
+
+ensure_backend_running()
 
 st.set_page_config(
     page_title="AI Response Validator",
