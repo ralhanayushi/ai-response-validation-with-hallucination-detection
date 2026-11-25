@@ -1,6 +1,5 @@
 """
-Submit Evaluation Page — M1.3: Evaluation Input Module
-Single interface for submitting question + AI response + optional reference.
+Submit Evaluation Page — M1.3: Evaluation Input Module & M2 Multi-Agent Auditing
 """
 import json
 import streamlit as st
@@ -9,15 +8,33 @@ from frontend.config import API_BASE
 
 
 def render():
-    st.title("📝 Submit Evaluation")
-    st.markdown("Evaluate an AI-generated response for **Relevance, Accuracy, Hallucination, and Completeness**.")
-    st.divider()
+    st.markdown("""
+        <div style="margin-bottom: 1.8rem;">
+            <div style="display: inline-flex; align-items: center; gap: 0.5rem; background: rgba(99, 102, 241, 0.12); border: 1px solid rgba(99, 102, 241, 0.3); border-radius: 9999px; padding: 0.3rem 0.85rem; margin-bottom: 0.8rem;">
+                <span style="font-size: 0.8rem;">⚡</span>
+                <span style="font-size: 0.76rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #a5b4fc;">
+                    Live LLM-as-a-Judge Evaluation
+                </span>
+            </div>
+            <h1 class="hero-title" style="margin: 0; font-size: 2.4rem;">
+                Audit AI Response for <span class="gradient-text-purple">Hallucinations & Accuracy</span>
+            </h1>
+            <p class="subtitle-muted" style="margin-top: 0.5rem; margin-bottom: 1.2rem;">
+                Submit any question-response pair to trigger 4 autonomous agents scoring Relevance, Accuracy, Hallucination, and Completeness against verified RAG ground-truth.
+            </p>
+        </div>
+    """, unsafe_allow_html=True)
 
-    # Pre-fill sample helper buttons
-    st.markdown("##### 💡 Quick Test Templates (Click to Auto-Fill)")
+    # ── Quick Test Templates ─────────────────────────────────
+    st.markdown("""
+        <div style="font-size: 0.88rem; font-weight: 700; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.6rem;">
+            💡 Quick Pre-Fill Templates (Click to Test)
+        </div>
+    """, unsafe_allow_html=True)
+
     col_s1, col_s2, col_s3 = st.columns(3)
     with col_s1:
-        if st.button("🧪 Sample 1: Hallucination Case", use_container_width=True):
+        if st.button("🚨 Sample 1: Australia Hallucination", use_container_width=True):
             st.session_state["eval_q"] = "What is the capital of Australia?"
             st.session_state["eval_ans"] = "The capital of Australia is Sydney, which is the largest and most famous city in Australia."
             st.session_state["eval_ref"] = "Canberra is the official capital of Australia."
@@ -25,7 +42,7 @@ def render():
             st.rerun()
 
     with col_s2:
-        if st.button("🧪 Sample 2: Accurate Case", use_container_width=True):
+        if st.button("✅ Sample 2: Grounded Science Case", use_container_width=True):
             st.session_state["eval_q"] = "What is the boiling point of water at standard sea level pressure?"
             st.session_state["eval_ans"] = "At standard atmospheric pressure (1 atm), the boiling point of water is 100 degrees Celsius (212 degrees Fahrenheit)."
             st.session_state["eval_ref"] = "Water boils at 100°C (212°F) at 1 atmosphere of pressure."
@@ -33,56 +50,65 @@ def render():
             st.rerun()
 
     with col_s3:
-        if st.button("🧪 Sample 3: Off-Topic Case", use_container_width=True):
-            st.session_state["eval_q"] = "What causes ocean tides?"
-            st.session_state["eval_ans"] = "Python is a popular programming language created by Guido van Rossum in 1991."
-            st.session_state["eval_ref"] = "Ocean tides are caused primarily by the gravitational pull of the Moon and Sun on the Earth."
+        if st.button("🎯 Sample 3: Off-Topic Cookie Evasion", use_container_width=True):
+            st.session_state["eval_q"] = "How do solar photovoltaic panels generate electric current?"
+            st.session_state["eval_ans"] = "Chocolate chip cookies are baked at 350 degrees Fahrenheit using flour, butter, brown sugar, and chocolate chunks."
+            st.session_state["eval_ref"] = "Solar panels convert photons from sunlight into direct current electricity using semiconductor silicon cells."
             st.session_state["eval_doc"] = ""
             st.rerun()
 
     st.write("")
 
-    # Form
+    # ── Evaluation Form ──────────────────────────────────────
     with st.form("evaluation_form", clear_on_submit=False):
-        st.subheader("1. Required Inputs")
+        st.markdown("""
+            <div style="font-size: 1.15rem; font-weight: 700; color: #ffffff; margin-bottom: 0.8rem; display: flex; align-items: center; gap: 0.4rem;">
+                <span>📝</span> Primary Evaluation Inputs <span style="color: #f43f5e; font-size: 0.9rem;">*required</span>
+            </div>
+        """, unsafe_allow_html=True)
 
         question = st.text_area(
-            "🔹 Question *",
+            "Question / Prompt *",
             value=st.session_state.get("eval_q", ""),
-            placeholder="e.g. What is the capital of Australia?",
-            height=90,
-            help="The original prompt or question posed to the AI.",
+            placeholder="e.g. What is the capital of France?",
+            height=85,
+            help="The original question submitted to the AI system.",
         )
 
         ai_response = st.text_area(
-            "🔹 AI-Generated Response *",
+            "AI-Generated Response to Audit *",
             value=st.session_state.get("eval_ans", ""),
-            placeholder="e.g. The capital of Australia is Sydney...",
-            height=160,
-            help="The AI response you want to test for accuracy and hallucinations.",
+            placeholder="e.g. The capital of France is Paris...",
+            height=140,
+            help="The AI response you want to test for accuracy, hallucinations, and relevance.",
         )
 
-        st.subheader("2. Optional Grounding Inputs")
+        st.markdown("""
+            <div style="font-size: 1.15rem; font-weight: 700; color: #ffffff; margin-top: 1.2rem; margin-bottom: 0.8rem; display: flex; align-items: center; gap: 0.4rem;">
+                <span>📚</span> Optional Ground-Truth Context (for RAG Cross-Referencing)
+            </div>
+        """, unsafe_allow_html=True)
+
         col1, col2 = st.columns(2)
         with col1:
             reference_answer = st.text_area(
-                "📌 Reference / Ground-Truth Answer (Optional)",
+                "Reference Ground-Truth Answer (Optional)",
                 value=st.session_state.get("eval_ref", ""),
-                placeholder="The known correct answer for verification...",
-                height=110,
-                help="Helps the Accuracy Judge compare facts directly.",
+                placeholder="The verified, known correct answer for factual comparison...",
+                height=100,
+                help="Helps the Accuracy Judge compare facts directly against known truth.",
             )
         with col2:
             source_document = st.text_area(
-                "📄 Source Document / Context (Optional)",
+                "Source Document / Knowledge Chunk (Optional)",
                 value=st.session_state.get("eval_doc", ""),
-                placeholder="Reference article, text, or documentation...",
-                height=110,
-                help="Passage against which the AI claims will be fact-checked.",
+                placeholder="Reference article, text passage, or company documentation...",
+                height=100,
+                help="Passage against which the AI claims will be fact-checked and grounded.",
             )
 
-        st.divider()
-        submitted = st.form_submit_button("🚀 Submit for Evaluation", use_container_width=True)
+        st.write("")
+        submitted = st.form_submit_button("⚡ Run Multi-Agent Audit", use_container_width=True)
 
     if submitted:
         errors = []
@@ -98,25 +124,22 @@ def render():
             for err in errors:
                 st.error(f"⚠️ {err}")
         else:
-            payload = {
-                "question": question.strip(),
-                "ai_response": ai_response.strip(),
-                "reference_answer": reference_answer.strip() or None,
-                "source_document": source_document.strip() or None,
-            }
-
-            with st.spinner("⏳ Analyzing response with 4 Judge Agents (Relevance, Accuracy, Hallucination, Completeness)..."):
+            with st.spinner("🤖 Multi-agent pipeline executing (Relevance ➔ Accuracy ➔ Hallucination ➔ Completeness)..."):
                 try:
-                    resp = httpx.post(
-                        f"{API_BASE}/evaluate/sync",
-                        json=payload,
-                        timeout=120,
-                    )
+                    payload = {
+                        "question": question.strip(),
+                        "ai_response": ai_response.strip(),
+                        "reference_answer": reference_answer.strip() if reference_answer else None,
+                        "source_document": source_document.strip() if source_document else None,
+                    }
+                    resp = httpx.post(f"{API_BASE}/evaluate/sync", json=payload, timeout=60)
                     if resp.status_code == 200:
-                        st.session_state["latest_result"] = resp.json()
-                        st.success("✅ Evaluation complete!")
+                        data = resp.json()
+                        st.session_state["latest_result"] = data
+                        st.success("✅ Multi-agent audit completed successfully!")
+                        st.rerun()
                     else:
-                        st.error(f"❌ Backend error {resp.status_code}: {resp.text[:300]}")
+                        st.error(f"Evaluation error ({resp.status_code}): {resp.text[:300]}")
                 except httpx.ConnectError:
                     st.error("❌ Cannot connect to backend (port 8000). Ensure the backend server is running.")
                 except Exception as exc:
@@ -128,78 +151,176 @@ def render():
 
 
 def _display_result(result: dict):
-    """Render the evaluation result in a structured, readable format."""
-    st.divider()
-    st.subheader("📊 Evaluation Results")
+    """Render the evaluation result in a high-tech audit format."""
+    st.write("")
+    st.write("")
 
-    # Verdict banner
     verdict = result.get("verdict", "UNKNOWN")
     score = result.get("overall_score", 0.0)
-    verdict_badge = {
-        "PASS": "🟢 PASS",
-        "PARTIAL": "🟡 PARTIAL",
-        "FAIL": "🔴 FAIL",
-        "INSUFFICIENT_EVIDENCE": "⚪ INSUFFICIENT EVIDENCE",
-    }.get(verdict, f"⚪ {verdict}")
 
-    col_v1, col_v2 = st.columns([2, 1])
-    with col_v1:
-        st.markdown(f"### Final Verdict: **{verdict_badge}**")
-        if result.get("summary"):
-            st.info(result["summary"])
-    with col_v2:
-        st.metric("Overall Score", f"{score:.1f} / 10.0")
+    # Verdict styling config
+    verdict_config = {
+        "PASS": {
+            "title": "VERDICT: PASS",
+            "desc": "The response is factually grounded, relevant, and free of critical hallucinations.",
+            "border": "rgba(16, 185, 129, 0.4)",
+            "glow": "rgba(16, 185, 129, 0.2)",
+            "badge_color": "#10b981",
+            "badge_text": "PASS",
+        },
+        "PARTIAL": {
+            "title": "VERDICT: PARTIAL",
+            "desc": "The response contains minor inaccuracies, omissions, or partial relevance.",
+            "border": "rgba(245, 158, 11, 0.4)",
+            "glow": "rgba(245, 158, 11, 0.2)",
+            "badge_color": "#f59e0b",
+            "badge_text": "PARTIAL",
+        },
+        "FAIL": {
+            "title": "VERDICT: FAIL",
+            "desc": "Significant factual inaccuracy, off-topic deflection, or severe hallucination detected.",
+            "border": "rgba(244, 63, 94, 0.5)",
+            "glow": "rgba(244, 63, 94, 0.25)",
+            "badge_color": "#f43f5e",
+            "badge_text": "FAIL",
+        },
+    }.get(verdict, {
+        "title": f"VERDICT: {verdict}",
+        "desc": "Evaluation completed.",
+        "border": "rgba(148, 163, 184, 0.3)",
+        "glow": "transparent",
+        "badge_color": "#94a3b8",
+        "badge_text": verdict,
+    })
 
-    # Dimension scores
-    st.write("---")
-    st.subheader("Agent Dimension Breakdown")
+    # ── Master Verdict Card ──────────────────────────────────
+    st.markdown(f"""
+        <div class="glass-card" style="border: 1px solid {verdict_config['border']}; box-shadow: 0 10px 40px -5px {verdict_config['glow']}; padding: 1.8rem; margin-bottom: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.4rem;">
+                        <span style="font-size: 1.35rem; font-weight: 800; color: {verdict_config['badge_color']}; letter-spacing: -0.01em;">
+                            {verdict_config['title']}
+                        </span>
+                        <span class="pill-badge" style="background: {verdict_config['badge_color']}20; color: {verdict_config['badge_color']}; border: 1px solid {verdict_config['badge_color']}60;">
+                            {score:.1f} / 10.0
+                        </span>
+                    </div>
+                    <div style="color: #cbd5e1; font-size: 0.92rem; max-width: 650px; line-height: 1.5;">
+                        {verdict_config['desc']}
+                    </div>
+                </div>
+                <div style="text-align: right; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; padding: 0.8rem 1.6rem;">
+                    <div style="font-size: 0.76rem; color: #94a3b8; font-weight: 600; text-transform: uppercase;">Composite Score</div>
+                    <div style="font-size: 2.2rem; font-weight: 800; color: #ffffff;">{score:.1f}<span style="font-size: 1rem; color: #64748b;">/10</span></div>
+                </div>
+            </div>
+        </div>
+    """, unsafe_allow_html=True)
+
+    if result.get("summary"):
+        st.info(f"📋 **Executive Evaluation Summary:**\n\n{result['summary']}")
+
+    # ── Dimension Breakdown Cards ────────────────────────────
+    st.markdown("""
+        <h3 style="font-size: 1.3rem; font-weight: 700; color: #ffffff; margin-top: 1.5rem; margin-bottom: 1rem;">
+            📊 Agent Dimension Breakdown
+        </h3>
+    """, unsafe_allow_html=True)
+
     dim_cols = st.columns(4)
     dimensions = ["relevance", "accuracy", "hallucination", "completeness"]
+    dim_titles = ["Relevance Judge", "Accuracy Judge", "Hallucination Agent", "Completeness Judge"]
     dim_icons = ["🎯", "✅", "🚨", "📋"]
+    dim_weights = ["25%", "30%", "30%", "15%"]
 
-    for col, dim, icon in zip(dim_cols, dimensions, dim_icons):
+    for col, dim, title, icon, weight in zip(dim_cols, dimensions, dim_titles, dim_icons, dim_weights):
         dim_data = result.get(dim)
         with col:
             if dim_data:
                 score_val = dim_data.get("score", 0.0)
-                st.metric(f"{icon} {dim.capitalize()}", f"{score_val:.1f}/10")
+                st.markdown(f"""
+                    <div class="glass-card" style="padding: 1.2rem; margin-bottom: 0.6rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                            <span style="font-size: 1.4rem;">{icon}</span>
+                            <span class="pill-badge pill-purple">{weight}</span>
+                        </div>
+                        <div style="font-size: 0.88rem; font-weight: 700; color: #f8fafc;">{title}</div>
+                        <div style="font-size: 1.8rem; font-weight: 800; color: #ffffff; margin: 0.2rem 0 0.5rem 0;">
+                            {score_val:.1f}<span style="font-size: 0.9rem; color: #64748b;">/10</span>
+                        </div>
+                    </div>
+                """, unsafe_allow_html=True)
                 st.progress(min(1.0, max(0.0, score_val / 10.0)))
-                with st.expander("Explanation"):
-                    st.write(dim_data.get("explanation", "No explanation."))
+                with st.expander(f"Agent Reasoning"):
+                    st.write(dim_data.get("explanation", "No reasoning provided."))
             else:
-                st.metric(f"{icon} {dim.capitalize()}", "N/A")
+                st.metric(title, "N/A")
 
-    # Hallucination level & Flagged Claims (Milestone 2.3)
-    hal_level = result.get("hallucination_level")
-    if hal_level:
-        level_icons = {"none": "🟢 None (Well-Grounded)", "minor": "🟡 Minor Hallucinations", "moderate": "🟠 Moderate Hallucinations", "severe": "🔴 Severe Hallucinations"}
-        st.markdown(f"**Detected Hallucination Level:** {level_icons.get(hal_level, hal_level.upper())}")
-
+    # ── Milestone 2.3: Sentence-Level Flagged Claims ─────────
     flagged = result.get("flagged_claims", [])
+    hal_level = result.get("hallucination_level", "none")
+    level_badges = {
+        "none": '<span class="pill-badge pill-green">🟢 NONE (Well-Grounded)</span>',
+        "minor": '<span class="pill-badge pill-amber">🟡 MINOR</span>',
+        "moderate": '<span class="pill-badge pill-amber">🟠 MODERATE</span>',
+        "severe": '<span class="pill-badge pill-red">🔴 SEVERE (Verdict Override)</span>',
+    }
+
+    st.write("")
+    st.markdown(f"""
+        <div style="display: flex; align-items: center; gap: 0.8rem; margin-top: 1rem; margin-bottom: 0.8rem;">
+            <h3 style="font-size: 1.3rem; font-weight: 700; color: #ffffff; margin: 0;">
+                🚩 Hallucination Audit & Flagged Claims
+            </h3>
+            {level_badges.get(hal_level, hal_level)}
+        </div>
+    """, unsafe_allow_html=True)
+
     if flagged:
-        st.subheader("🚩 Specific Flagged Hallucinated / Unsupported Claims")
         for i, item in enumerate(flagged, 1):
             claim_text = item.get("claim", "")
             status_text = item.get("status", "unsupported").upper()
             reason_text = item.get("reason", "")
-            st.warning(
-                f"**Claim #{i} [{status_text}]:** \"{claim_text}\"\n\n"
-                f"🔎 *Reason:* {reason_text}"
-            )
+            st.markdown(f"""
+                <div style="background: rgba(244, 63, 94, 0.08); border-left: 4px solid #f43f5e; border-radius: 10px; padding: 1rem 1.2rem; margin-bottom: 0.8rem; border: 1px solid rgba(244, 63, 94, 0.25);">
+                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem;">
+                        <span class="pill-badge pill-red">Statement #{i} • {status_text}</span>
+                    </div>
+                    <div style="font-weight: 600; color: #fecdd3; font-size: 0.95rem; margin-bottom: 0.3rem;">
+                        "{claim_text}"
+                    </div>
+                    <div style="color: #cbd5e1; font-size: 0.85rem; line-height: 1.4;">
+                        <b>🔎 Grounding Failure:</b> {reason_text}
+                    </div>
+                </div>
+            """, unsafe_allow_html=True)
+    else:
+        st.markdown("""
+            <div style="background: rgba(16, 185, 129, 0.08); border-left: 4px solid #10b981; border-radius: 10px; padding: 1rem 1.2rem; border: 1px solid rgba(16, 185, 129, 0.25);">
+                <span style="color: #6ee7b7; font-weight: 600; font-size: 0.92rem;">
+                    ✅ Zero hallucinations detected. Every claim in the response is verified against reference facts.
+                </span>
+            </div>
+        """, unsafe_allow_html=True)
 
-    # Evidence
+    # ── Grounding Evidence Citations ─────────────────────────
     evidence = result.get("retrieved_evidence", [])
     if evidence:
-        with st.expander(f"📚 Retrieved Grounding Evidence ({len(evidence)} chunks)"):
+        st.write("")
+        with st.expander(f"📚 Retrieved RAG Grounding Evidence ({len(evidence)} Chunks)"):
             for i, chunk in enumerate(evidence[:5], 1):
                 st.markdown(
-                    f'<div class="evidence-chunk">'
-                    f'<b>#{i} [{chunk.get("dataset","?")}] Similarity: {chunk.get("score",0):.3f}</b><br>'
-                    f'{chunk.get("text","")[:300]}...'
+                    f'<div class="evidence-chunk" style="background: rgba(255,255,255,0.02); border-left: 3px solid #8b5cf6; border-radius: 8px; padding: 0.9rem; margin-bottom: 0.6rem;">'
+                    f'<div style="display: flex; justify-content: space-between; margin-bottom: 0.3rem;">'
+                    f'<span style="font-weight: 700; color: #c4b5fd;">#{i} Dataset: {chunk.get("dataset","?").upper()}</span>'
+                    f'<span style="font-size: 0.78rem; color: #94a3b8;">Cosine Similarity: {chunk.get("score",0):.3f}</span>'
+                    f'</div>'
+                    f'<div style="color: #cbd5e1; font-size: 0.85rem; line-height: 1.5;">{chunk.get("text","")[:320]}...</div>'
                     f'</div>',
                     unsafe_allow_html=True,
                 )
 
-    # Raw JSON
-    with st.expander("🔧 Raw JSON Data"):
+    # ── Raw JSON Inspection ──────────────────────────────────
+    with st.expander("🔧 Raw Inspection Payload (JSON)"):
         st.json(result)

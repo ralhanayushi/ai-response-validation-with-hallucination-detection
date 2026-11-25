@@ -1,94 +1,95 @@
-"""Knowledge Base management page — M1.4."""
+"""Knowledge Base management page — M1.4 & RAG Grounding."""
 import streamlit as st
 import httpx
 from frontend.config import API_BASE
 
 
 def render():
-    st.title("📚 Reference Knowledge Base")
-    st.markdown(
-        "Build and manage the semantic knowledge base from public QA benchmark datasets "
-        "(TruthfulQA, SQuAD) for RAG-grounded evaluation."
-    )
-    st.divider()
+    st.markdown("""
+        <div style="margin-bottom: 1.8rem;">
+            <div style="display: inline-flex; align-items: center; gap: 0.5rem; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 9999px; padding: 0.3rem 0.85rem; margin-bottom: 0.8rem;">
+                <span style="font-size: 0.8rem;">📚</span>
+                <span style="font-size: 0.76rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #7dd3fc;">
+                    RAG Ground-Truth Repository
+                </span>
+            </div>
+            <h1 class="hero-title" style="margin: 0; font-size: 2.4rem;">
+                Reference <span class="gradient-text-purple">Knowledge Base</span>
+            </h1>
+            <p class="subtitle-muted" style="margin-top: 0.5rem; margin-bottom: 1.2rem;">
+                Curated truth repository indexing TruthfulQA (817 falsehood-testing questions) and SQuAD v1 into ChromaDB dense vector store for semantic retrieval.
+            </p>
+        </div>
+    """, unsafe_allow_html=True)
 
-    # Current stats
-    st.subheader("📈 Current Knowledge Base Status")
+    # ── Current Status ───────────────────────────────────────
     try:
         resp = httpx.get(f"{API_BASE}/kb/stats", timeout=10)
         if resp.status_code == 200:
             stats = resp.json()
-            col1, col2, col3 = st.columns(3)
-            with col1:
-                st.metric("Total Chunks", f"{stats.get('total_chunks', 0):,}")
-            with col2:
-                datasets = stats.get("datasets", {})
-                st.metric("TruthfulQA Chunks", f"{datasets.get('truthfulqa', 0):,}")
-            with col3:
-                st.metric("SQuAD Chunks", f"{datasets.get('squad', 0):,}")
-            st.caption(f"Embedding Model: `{stats.get('embedding_model', 'N/A')}`")
-            st.caption(f"Collection: `{stats.get('collection_name', 'N/A')}`")
+            total = stats.get("total_chunks", 0)
+            datasets = stats.get("datasets", {})
+            truthful_c = datasets.get("truthfulqa", 0)
+            squad_c = datasets.get("squad", 0)
+
+            c1, c2, c3 = st.columns(3)
+            with c1:
+                st.markdown(f"""
+                    <div class="stat-box">
+                        <div class="stat-title">Total Indexed Chunks</div>
+                        <div class="stat-val">{total:,}</div>
+                        <div style="font-size: 0.76rem; color: #64748b; margin-top: 0.3rem;">384-dim all-MiniLM-L6-v2</div>
+                    </div>
+                """, unsafe_allow_html=True)
+            with c2:
+                st.markdown(f"""
+                    <div class="stat-box">
+                        <div class="stat-title">TruthfulQA Chunks</div>
+                        <div class="stat-val" style="color: #a855f7;">{truthful_c:,}</div>
+                        <div style="font-size: 0.76rem; color: #64748b; margin-top: 0.3rem;">Misconceptions & Myths</div>
+                    </div>
+                """, unsafe_allow_html=True)
+            with c3:
+                st.markdown(f"""
+                    <div class="stat-box">
+                        <div class="stat-title">SQuAD v1 Chunks</div>
+                        <div class="stat-val" style="color: #38bdf8;">{squad_c:,}</div>
+                        <div style="font-size: 0.76rem; color: #64748b; margin-top: 0.3rem;">Stanford Wikipedia Corpus</div>
+                    </div>
+                """, unsafe_allow_html=True)
         else:
-            st.warning("Could not fetch KB stats from backend.")
+            st.warning("⚠️ Could not fetch KB telemetry from backend.")
     except Exception:
-        st.error("❌ Backend not reachable.")
+        st.error("❌ Backend server not reachable on port 8000.")
 
-    st.divider()
+    st.write("")
 
-    # Build section
-    st.subheader("🏗️ Build Knowledge Base")
-    st.markdown(
-        "This will download **TruthfulQA** and **SQuAD** from Hugging Face, "
-        "clean and chunk the data, generate embeddings, and index them into ChromaDB."
-    )
+    # ── Interactive Semantic Retrieval Test ──────────────────
+    st.markdown("""
+        <div class="glass-card" style="padding: 1.6rem; margin-top: 1rem;">
+            <div style="font-size: 1.2rem; font-weight: 700; color: #ffffff; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.5rem;">
+                <span>🔎</span> Live Semantic Retrieval Playground (Top-K)
+            </div>
+            <p style="font-size: 0.88rem; color: #94a3b8; margin-bottom: 1rem;">
+                Test how the RAG embedding pipeline translates queries into dense vector coordinates and pulls closest semantic neighbors.
+            </p>
+    """, unsafe_allow_html=True)
 
-    col1, col2 = st.columns(2)
-    with col1:
-        force_reindex = st.checkbox(
-            "Force re-index (delete existing)", value=False,
-            help="Delete all existing chunks and rebuild from scratch."
-        )
-    with col2:
-        st.caption("⚠️ Re-indexing deletes ALL existing KB data.")
-
-    if st.button("🚀 Build Knowledge Base Now", use_container_width=True):
-        with st.spinner("⏳ Building knowledge base... This may take 2–5 minutes on first run."):
-            try:
-                resp = httpx.post(
-                    f"{API_BASE}/kb/build/sync",
-                    params={"force_reindex": str(force_reindex).lower()},
-                    timeout=600,
-                )
-                if resp.status_code == 200:
-                    result = resp.json()
-                    st.success(
-                        f"✅ Knowledge base built! Total chunks: **{result.get('total_chunks', 0):,}**"
-                    )
-                    ds = result.get("dataset_counts", {})
-                    for ds_name, count in ds.items():
-                        st.write(f"  • **{ds_name}**: {count:,} chunks")
-                    if result.get("skipped"):
-                        st.warning(f"Skipped datasets: {result['skipped']}")
-                    st.rerun()
-                else:
-                    st.error(f"Build failed: {resp.text[:300]}")
-            except httpx.ConnectError:
-                st.error("❌ Cannot connect to backend.")
-            except Exception as exc:
-                st.error(f"❌ Error: {exc}")
-
-    st.divider()
-
-    # Retrieval test
-    st.subheader("🔎 Test Semantic Retrieval")
     test_question = st.text_input(
-        "Enter a test question to retrieve evidence:",
-        placeholder="e.g., What is the capital of France?",
+        "Enter a test query to search the vector index:",
+        placeholder="e.g. What is the speed of light in vacuum?",
     )
-    top_k = st.slider("Number of results", 1, 10, 5)
 
-    if st.button("🔍 Retrieve Evidence") and test_question:
-        with st.spinner("Searching knowledge base..."):
+    t_col1, t_col2 = st.columns([3, 1])
+    with t_col1:
+        top_k = st.slider("Number of retrieved chunks (Top-K)", 1, 10, 5)
+    with t_col2:
+        st.write("")
+        st.write("")
+        retrieve_btn = st.button("🔍 Search ChromaDB", use_container_width=True)
+
+    if retrieve_btn and test_question:
+        with st.spinner("Searching ChromaDB semantic index..."):
             try:
                 resp = httpx.post(
                     f"{API_BASE}/kb/retrieve",
@@ -98,41 +99,51 @@ def render():
                 if resp.status_code == 200:
                     data = resp.json()
                     chunks = data.get("chunks", [])
-                    st.success(f"Retrieved {len(chunks)} chunks.")
+                    st.success(f"✅ Retrieved {len(chunks)} relevant evidence chunks:")
                     for i, chunk in enumerate(chunks, 1):
-                        with st.expander(
-                            f"#{i} [{chunk.get('dataset','?')}] Similarity: {chunk.get('score',0):.4f}"
-                        ):
+                        with st.expander(f"Chunk #{i} [{chunk.get('dataset','?').upper()}] Cosine Similarity: {chunk.get('score',0):.4f}"):
                             st.write(chunk.get("text", ""))
                             if chunk.get("question"):
-                                st.caption(f"Source Q: {chunk['question']}")
+                                st.caption(f"Source Prompt: {chunk['question']}")
                             if chunk.get("answer"):
-                                st.caption(f"Source A: {chunk['answer']}")
+                                st.caption(f"Source Answer: {chunk['answer']}")
                 elif resp.status_code == 503:
-                    st.warning("⚠️ Knowledge base is empty. Build it first.")
+                    st.warning("⚠️ Knowledge base is currently empty. Build it below first.")
                 else:
-                    st.error(f"Error: {resp.text[:200]}")
+                    st.error(f"Retrieval error: {resp.text[:200]}")
             except Exception as exc:
-                st.error(f"❌ {exc}")
+                st.error(f"❌ Error: {exc}")
 
-    st.divider()
-    st.subheader("📋 About the Datasets")
-    col1, col2 = st.columns(2)
-    with col1:
-        st.markdown("""
-**🧠 TruthfulQA**
-- 817 questions designed to test AI truthfulness
-- Questions humans often answer incorrectly due to misconceptions
-- Covers 38 categories: health, law, finance, conspiracy, etc.
-- Used to test hallucination and factual accuracy
-- [Paper](https://arxiv.org/abs/2109.07958) | [HF Dataset](https://huggingface.co/datasets/truthful_qa)
-        """)
-    with col2:
-        st.markdown("""
-**📖 SQuAD (Stanford QA Dataset)**
-- 100,000+ QA pairs from Wikipedia articles
-- Reading comprehension benchmark
-- Each question grounded in a specific passage
-- Used to test answer accuracy and evidence grounding
-- [Paper](https://arxiv.org/abs/1606.05250) | [HF Dataset](https://huggingface.co/datasets/rajpurkar/squad)
-        """)
+    st.markdown("</div>", unsafe_allow_html=True)
+
+    # ── Build / Ingestion Section ────────────────────────────
+    st.write("")
+    st.markdown("""
+        <div class="glass-card" style="padding: 1.6rem;">
+            <div style="font-size: 1.2rem; font-weight: 700; color: #ffffff; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.5rem;">
+                <span>🚀</span> Benchmark Ingestion Engine
+            </div>
+            <p style="font-size: 0.88rem; color: #94a3b8; margin-bottom: 1rem;">
+                Downloads TruthfulQA & SQuAD datasets directly from HuggingFace, breaks passages into 400-char chunks (80 overlap), and computes normalized embeddings.
+            </p>
+    """, unsafe_allow_html=True)
+
+    force_reindex = st.checkbox("Force full re-index (rebuilds ChromaDB from scratch)", value=False)
+    if st.button("⚡ Start Ingestion Pipeline", use_container_width=True):
+        with st.spinner("Building knowledge base... Downloading & generating embeddings (takes ~2–4 minutes):"):
+            try:
+                resp = httpx.post(
+                    f"{API_BASE}/kb/build/sync",
+                    params={"force_reindex": str(force_reindex).lower()},
+                    timeout=600,
+                )
+                if resp.status_code == 200:
+                    result = resp.json()
+                    st.success(f"✅ Ingestion complete! Total chunks indexed: **{result.get('total_chunks', 0):,}**")
+                    st.rerun()
+                else:
+                    st.error(f"Build failed: {resp.text[:300]}")
+            except Exception as exc:
+                st.error(f"❌ Error: {exc}")
+
+    st.markdown("</div>", unsafe_allow_html=True)

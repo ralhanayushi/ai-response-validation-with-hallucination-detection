@@ -1,0 +1,25 @@
+{
+	"folders": [
+		{
+			"path": ".pytest_cache"
+		},
+		{
+			"path": "backend"
+		},
+		{
+			"path": "data"
+		},
+		{
+			"path": "docs"
+		},
+		{
+			"path": "frontend"
+		},
+		{
+			"path": "knowledge_base"
+		},
+		{
+			"path": "tests"
+		}
+	]
+}
