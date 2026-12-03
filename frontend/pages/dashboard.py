@@ -192,7 +192,7 @@ def render():
                 <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; padding: 1.2rem;">
                     <div style="font-size: 1.3rem; margin-bottom: 0.4rem;">4️⃣ Verdict</div>
                     <div style="font-weight: 600; color: #e2e8f0; font-size: 0.95rem;">Deterministic Score</div>
-                    <p style="font-size: 0.8rem; color: #94a3b8; margin-top: 0.3rem;">Weighted composite (0-10) outputs PASS (≥7.0), PARTIAL, or FAIL verdict.</p>
+                    <p style="font-size: 0.8rem; color: #94a3b8; margin-top: 0.3rem;">Weighted composite (0-10) outputs PASS (≥7.0), NEEDS IMPROVEMENT, or FAIL verdict.</p>
                 </div>
             </div>
         </div>

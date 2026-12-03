@@ -54,11 +54,12 @@ def render():
 
                 v_pill = {
                     "PASS": '<span class="pill-badge pill-green">PASS</span>',
-                    "PARTIAL": '<span class="pill-badge pill-amber">PARTIAL</span>',
+                    "PARTIAL": '<span class="pill-badge pill-amber">NEEDS IMPROVEMENT</span>',
                     "FAIL": '<span class="pill-badge pill-red">FAIL</span>',
                 }.get(verdict, f'<span class="pill-badge">{verdict}</span>')
 
-                label = f"[{verdict}] {score:.1f}/10 — {q}..." if score else f"[{status.upper()}] {q}..."
+                display_verdict = "NEEDS IMPROVEMENT" if verdict == "PARTIAL" else verdict
+                label = f"[{display_verdict}] {score:.1f}/10 — {q}..." if score is not None else f"[{status.upper()}] {q}..."
 
                 with st.expander(label):
                     c1, c2 = st.columns([1, 2])
@@ -81,10 +82,34 @@ def render():
                             <div style="padding: 0.5rem 0;">
                                 <div style="font-size: 0.85rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 0.2rem;">Submitted Prompt</div>
                                 <div style="color: #f1f5f9; font-size: 0.95rem; margin-bottom: 0.8rem;">"{item.get('question', '')}"</div>
-                                <div style="font-size: 0.85rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 0.2rem;">Audit Summary</div>
-                                <div style="color: #cbd5e1; font-size: 0.88rem; line-height: 1.5;">{item.get('summary', 'No summary.')}</div>
+                                <div style="font-size: 0.85rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 0.2rem;">Consolidated Verdict Reasoning</div>
+                                <div style="color: #cbd5e1; font-size: 0.88rem; line-height: 1.5;">{item.get('consolidated_reasoning') or item.get('summary', 'No summary.')}</div>
                             </div>
                         """, unsafe_allow_html=True)
+
+                    # Per-dimension score breakdown inside audit record
+                    dims = ["relevance", "accuracy", "hallucination", "completeness"]
+                    d_cols = st.columns(4)
+                    for d_col, d_name in zip(d_cols, dims):
+                        d_obj = item.get(d_name)
+                        with d_col:
+                            if d_obj:
+                                st.metric(d_name.capitalize(), f"{d_obj.get('score', 0):.1f}/10")
+                            else:
+                                st.metric(d_name.capitalize(), "N/A")
+
+                    flagged = item.get("flagged_claims") or []
+                    if flagged:
+                        st.markdown(f"**🚩 Flagged Claims ({len(flagged)}):**")
+                        for fc in flagged:
+                            st.markdown(f"- `{fc.get('status', 'unsupported').upper()}` — \"{fc.get('claim', '')}\" ({fc.get('reason', '')})")
+
+                    comp = item.get("completeness") or {}
+                    missing = comp.get("missing_aspects") or []
+                    if missing:
+                        st.markdown(f"**⚠️ Missing Aspects ({len(missing)}):**")
+                        for m_item in missing:
+                            st.markdown(f"- {m_item}")
         else:
             st.error(f"Error fetching evaluations: Status {resp.status_code}")
     except httpx.ConnectError:

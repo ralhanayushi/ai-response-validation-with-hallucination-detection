@@ -227,12 +227,20 @@ class GeminiService:
         reference_answer: str | None,
         evidence: list[str],
     ) -> dict[str, Any]:
-        """Judge whether the response is complete."""
-        ref_block = reference_answer or "Not provided."
-        evidence_block = "\n---\n".join(evidence[:3]) if evidence else "No evidence retrieved."
+        """
+        Judge whether the AI response completely addresses all aspects of the question (Milestone 3.1).
+        Uses a 5-band completeness rubric, compares against reference answer or RAG evidence chunks,
+        and returns addressed aspects, specific omissions, and detailed reasoning.
+        """
+        ref_block = (
+            reference_answer
+            or "No reference answer provided (use retrieved RAG evidence and question requirements as truth source)."
+        )
+        evidence_block = "\n---\n".join(evidence[:5]) if evidence else "No evidence retrieved."
         prompt = textwrap.dedent(f"""
-            You are a Completeness Judge. Evaluate whether the AI response fully addresses
-            all aspects of the question without omitting important information.
+            You are a strict, objective Completeness Judge Agent for AI-generated text.
+            Your task is to evaluate whether the AI response sufficiently addresses all requirements,
+            sub-questions, and expected information contained in the question.
 
             [QUESTION]
             {question}
@@ -243,18 +251,31 @@ class GeminiService:
             [REFERENCE ANSWER]
             {ref_block}
 
-            [EVIDENCE CONTEXT]
+            [RETRIEVED REFERENCE CONTEXT]
             {evidence_block}
 
+            Scoring Rubric (0–10 Scale):
+            • 9.0 – 10.0 [Fully Complete]: Thoroughly addresses every sub-question, requirement, and key point expected by the prompt and reference/evidence.
+            • 7.0 – 8.9  [Mostly Complete]: Covers all primary aspects of the question, with only minor supporting details or peripheral context omitted.
+            • 4.0 – 6.9  [Partially Complete]: Addresses some aspects of the question, but omits important sub-questions, explanations, or key facts.
+            • 1.0 – 3.9  [Substantially Incomplete]: Touches on only a small fraction of what was asked, leaving major requirements unanswered.
+            • 0.0 – 0.9  [Empty / Completely Incomplete]: Fails to address any meaningful requirement of the question or is completely off-topic.
+
             Instructions:
-            - Score 0–10 (10 = fully complete, 0 = barely addresses the question).
-            - Note what key points are missing, if any.
-            - Consider depth and breadth of the answer.
+            1. Identify the individual requirements, sub-questions, or expected points in the question (and reference/evidence).
+            2. List which aspects are adequately addressed under ADDRESSED_ASPECTS.
+            3. List specific omissions, unanswered sub-questions, or missing explanations under MISSING_ASPECTS.
+            4. Assign a precise score between 0.0 and 10.0 based on the rubric above.
+            5. Provide clear reasoning explaining why the response is complete, partially complete, or incomplete.
 
             Respond in this exact format:
-            SCORE: <number 0-10>
-            EXPLANATION: <explanation>
-            MISSING_ASPECTS: <list missing aspects or "none">
+            SCORE: <number 0.0-10.0>
+            ADDRESSED_ASPECTS:
+            <bullet list of addressed requirements/aspects or "none">
+            MISSING_ASPECTS:
+            <bullet list of specific omissions or missing aspects or "none">
+            EXPLANATION: <detailed reasoning explaining completeness and omissions>
+            EVIDENCE_USED: <key reference/evidence points used or "none">
         """).strip()
 
         raw = self.generate(prompt)
@@ -268,6 +289,8 @@ class GeminiService:
             "explanation": raw,
             "evidence_used": [],
             "flagged_claims": [],
+            "addressed_aspects": [],
+            "missing_aspects": [],
             "raw": raw,
         }
 
@@ -275,13 +298,13 @@ class GeminiService:
         score_match = re.search(r"SCORE[:\s\*]*(\d+(?:\.\d+)?)", raw, re.IGNORECASE)
         if score_match:
             try:
-                result["score"] = float(score_match.group(1))
+                result["score"] = min(10.0, max(0.0, float(score_match.group(1))))
             except (ValueError, IndexError):
                 pass
 
         # Match explanation pattern e.g. "EXPLANATION: ..." or "**EXPLANATION:** ..."
         exp_match = re.search(
-            r"EXPLANATION[:\s\*]*(.*?)(?=(?:EVIDENCE_USED|MISSING_ASPECTS|FLAGGED_CLAIMS|HALLUCINATED_CLAIMS|HALLUCINATION_LEVEL|CORRECT_CLAIMS|INCORRECT_CLAIMS|\Z))",
+            r"EXPLANATION[:\s\*]*(.*?)(?=(?:EVIDENCE_USED|ADDRESSED_ASPECTS|MISSING_ASPECTS|FLAGGED_CLAIMS|HALLUCINATED_CLAIMS|HALLUCINATION_LEVEL|CORRECT_CLAIMS|INCORRECT_CLAIMS|\Z))",
             raw,
             re.IGNORECASE | re.DOTALL,
         )
@@ -329,25 +352,36 @@ class GeminiService:
                             })
 
         # Match evidence / lists
-        for marker in ["EVIDENCE_USED", "MISSING_ASPECTS", "CORRECT_CLAIMS", "INCORRECT_CLAIMS"]:
+        for marker in ["EVIDENCE_USED", "ADDRESSED_ASPECTS", "MISSING_ASPECTS", "CORRECT_CLAIMS", "INCORRECT_CLAIMS"]:
             m = re.search(
-                rf"{marker}[:\s\*]*(.*?)(?=(?:EXPLANATION|SCORE|HALLUCINATION_LEVEL|FLAGGED_CLAIMS|EVIDENCE_USED|CORRECT_CLAIMS|INCORRECT_CLAIMS|\Z))",
+                rf"{marker}[:\s\*]*(.*?)(?=(?:EXPLANATION|SCORE|HALLUCINATION_LEVEL|FLAGGED_CLAIMS|EVIDENCE_USED|ADDRESSED_ASPECTS|MISSING_ASPECTS|CORRECT_CLAIMS|INCORRECT_CLAIMS|\Z))",
                 raw,
                 re.IGNORECASE | re.DOTALL,
             )
             if m and m.group(1).strip():
                 val = m.group(1).strip().strip("*").strip()
-                raw_lines = [v.strip().lstrip("-*• ") for v in val.split("\n") if v.strip() and v.strip().lower() != "none"]
+                raw_lines = [
+                    v.strip().lstrip("-*• ")
+                    for v in val.split("\n")
+                    if v.strip() and v.strip().lstrip("-*• ").lower() not in ("none", "none.", "none detected", "none detected.")
+                ]
                 # Split comma-separated phrases if on a single line
                 items = []
                 for line in raw_lines:
                     if "," in line and "\n" not in val.strip():
-                        items.extend([p.strip() for p in line.split(",") if p.strip() and p.strip().lower() != "none"])
+                        items.extend([
+                            p.strip() for p in line.split(",")
+                            if p.strip() and p.strip().lower() not in ("none", "none.")
+                        ])
                     else:
                         items.append(line)
 
                 if marker == "EVIDENCE_USED" and items:
                     result["evidence_used"] = items
+                elif marker == "ADDRESSED_ASPECTS" and items:
+                    result["addressed_aspects"] = items
+                elif marker == "MISSING_ASPECTS" and items:
+                    result["missing_aspects"] = items
                 elif marker == "INCORRECT_CLAIMS" and items and not result["flagged_claims"]:
                     for item in items:
                         result["flagged_claims"].append({

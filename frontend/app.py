@@ -386,6 +386,7 @@ with st.sidebar:
         [
             "🏠 Overview Dashboard",
             "⚡ Submit Evaluation",
+            "📦 Batch Evaluation",
             "📊 Past Audit Logs",
             "📚 Knowledge Base (RAG)",
             "⚙️ System Settings",
@@ -401,7 +402,7 @@ with st.sidebar:
             </div>
             <div style="font-size: 0.76rem; color: #64748b; line-height: 1.4;">
                 Infosys Springboard AI Lab<br>
-                Milestone 2.4 Validated
+                Milestone 3 Complete
             </div>
         </div>
     """, unsafe_allow_html=True)
@@ -412,6 +413,9 @@ if page == "🏠 Overview Dashboard":
     render()
 elif page == "⚡ Submit Evaluation":
     from frontend.pages.submit_evaluation import render
+    render()
+elif page == "📦 Batch Evaluation":
+    from frontend.pages.batch_evaluation import render
     render()
 elif page == "📊 Past Audit Logs":
     from frontend.pages.view_results import render

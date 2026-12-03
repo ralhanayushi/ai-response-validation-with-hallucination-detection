@@ -75,6 +75,14 @@ class DimensionScore(BaseModel):
         default_factory=list,
         description="Detailed claim-level analysis (e.g. claim, status, reason)"
     )
+    addressed_aspects: list[str] = Field(
+        default_factory=list,
+        description="Aspects or sub-questions adequately covered (Completeness Judge)."
+    )
+    missing_aspects: list[str] = Field(
+        default_factory=list,
+        description="Specific omissions or unanswered aspects (Completeness Judge)."
+    )
 
 
 class EvidenceChunk(BaseModel):
@@ -104,10 +112,22 @@ class EvaluationResult(BaseModel):
     # Aggregate
     overall_score: float | None = Field(None, ge=0.0, le=10.0)
     verdict: Verdict | None = None
+    verdict_label: str | None = Field(
+        None,
+        description="Display verdict label: Pass, Needs Improvement, or Fail",
+    )
     hallucination_level: HallucinationLevel | None = None
     flagged_claims: list[dict[str, str]] = Field(
         default_factory=list,
         description="Specific hallucinated or unsupported claims detected"
+    )
+    major_issues: list[str] = Field(
+        default_factory=list,
+        description="Critical issues and weaknesses identified across all dimensions."
+    )
+    consolidated_reasoning: str | None = Field(
+        None,
+        description="Consolidated multi-agent reasoning summary from the Verdict Agent."
     )
     summary: str | None = None
 
@@ -152,3 +172,47 @@ class PaginatedEvaluations(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+# ─────────────────────── Batch Evaluation Models (M3.4) ───────
+
+class BatchItemResult(BaseModel):
+    """Single row outcome within a batch evaluation."""
+    row_number: int
+    evaluation_id: str | None = None
+    question: str
+    ai_response: str
+    reference_answer: str | None = None
+    status: str = Field(..., description="completed, failed, or invalid")
+    error: str | None = None
+    result: EvaluationResult | None = None
+
+
+class BatchSummaryStats(BaseModel):
+    """Aggregated statistics across a completed batch evaluation."""
+    total_rows: int
+    valid_rows: int
+    invalid_rows: int
+    completed_count: int
+    failed_count: int
+    pass_count: int
+    needs_improvement_count: int
+    fail_count: int
+    avg_overall_score: float
+    avg_relevance: float
+    avg_accuracy: float
+    avg_hallucination: float
+    avg_completeness: float
+    hallucination_frequency: float = Field(
+        ...,
+        description="Percentage (0-100) of completed items with detected hallucinations.",
+    )
+
+
+class BatchEvaluationResponse(BaseModel):
+    """Full response returned by the batch evaluation endpoint."""
+    batch_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    filename: str
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    stats: BatchSummaryStats
+    items: list[BatchItemResult]

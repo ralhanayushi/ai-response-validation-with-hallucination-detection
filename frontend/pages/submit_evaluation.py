@@ -169,12 +169,12 @@ def _display_result(result: dict):
             "badge_text": "PASS",
         },
         "PARTIAL": {
-            "title": "VERDICT: PARTIAL",
-            "desc": "The response contains minor inaccuracies, omissions, or partial relevance.",
+            "title": "VERDICT: NEEDS IMPROVEMENT",
+            "desc": "The response is partially accurate or incomplete and requires improvement to meet quality standards.",
             "border": "rgba(245, 158, 11, 0.4)",
             "glow": "rgba(245, 158, 11, 0.2)",
             "badge_color": "#f59e0b",
-            "badge_text": "PARTIAL",
+            "badge_text": "NEEDS IMPROVEMENT",
         },
         "FAIL": {
             "title": "VERDICT: FAIL",
@@ -218,8 +218,16 @@ def _display_result(result: dict):
         </div>
     """, unsafe_allow_html=True)
 
-    if result.get("summary"):
+    if result.get("consolidated_reasoning"):
+        st.info(f"🧠 **Consolidated Verdict Reasoning:**\n\n{result['consolidated_reasoning']}")
+    elif result.get("summary"):
         st.info(f"📋 **Executive Evaluation Summary:**\n\n{result['summary']}")
+
+    major_issues = result.get("major_issues") or []
+    if major_issues:
+        with st.expander(f"⚠️ Major Issues Identified ({len(major_issues)})", expanded=True):
+            for issue in major_issues:
+                st.markdown(f"- {issue}")
 
     # ── Dimension Breakdown Cards ────────────────────────────
     st.markdown("""
@@ -252,8 +260,23 @@ def _display_result(result: dict):
                     </div>
                 """, unsafe_allow_html=True)
                 st.progress(min(1.0, max(0.0, score_val / 10.0)))
-                with st.expander(f"Agent Reasoning"):
+                with st.expander("Agent Reasoning & Evidence"):
                     st.write(dim_data.get("explanation", "No reasoning provided."))
+                    ev_list = dim_data.get("evidence") or []
+                    if ev_list:
+                        st.markdown("**Supporting Evidence:**")
+                        for ev in ev_list[:5]:
+                            st.markdown(f"- {ev}")
+                    addr = dim_data.get("addressed_aspects") or []
+                    if addr:
+                        st.markdown("**Addressed Aspects:**")
+                        for a in addr:
+                            st.markdown(f"- ✅ {a}")
+                    miss = dim_data.get("missing_aspects") or []
+                    if miss:
+                        st.markdown("**Missing Aspects:**")
+                        for m_item in miss:
+                            st.markdown(f"- ⚠️ {m_item}")
             else:
                 st.metric(title, "N/A")
 
@@ -303,6 +326,33 @@ def _display_result(result: dict):
                 </span>
             </div>
         """, unsafe_allow_html=True)
+
+    # ── Milestone 3.1/3.3: Completeness Omissions & Coverage ───
+    comp_data = result.get("completeness") or {}
+    addressed = comp_data.get("addressed_aspects") or []
+    missing = comp_data.get("missing_aspects") or []
+    if addressed or missing:
+        st.write("")
+        st.markdown("""
+            <h3 style="font-size: 1.3rem; font-weight: 700; color: #ffffff; margin-top: 1rem; margin-bottom: 0.8rem;">
+                📋 Completeness Coverage & Omissions
+            </h3>
+        """, unsafe_allow_html=True)
+        cc1, cc2 = st.columns(2)
+        with cc1:
+            st.markdown('<div style="font-weight: 700; color: #6ee7b7; margin-bottom: 0.4rem;">✅ Addressed Requirements</div>', unsafe_allow_html=True)
+            if addressed:
+                for a in addressed:
+                    st.markdown(f"- {a}")
+            else:
+                st.caption("None explicitly listed.")
+        with cc2:
+            st.markdown('<div style="font-weight: 700; color: #fcd34d; margin-bottom: 0.4rem;">⚠️ Missing / Omitted Aspects</div>', unsafe_allow_html=True)
+            if missing:
+                for m_item in missing:
+                    st.markdown(f"- {m_item}")
+            else:
+                st.caption("No omissions detected — fully complete.")
 
     # ── Grounding Evidence Citations ─────────────────────────
     evidence = result.get("retrieved_evidence", [])

@@ -16,6 +16,7 @@ from sqlalchemy import select, desc
 from backend.config import get_settings
 from backend.database.db import EvaluationRecord, get_db
 from backend.schemas.models import (
+    BatchEvaluationResponse,
     EvaluationResult,
     EvaluationStatus,
     EvaluationSubmission,
@@ -25,6 +26,7 @@ from backend.schemas.models import (
     RetrievalRequest,
     SubmissionResponse,
 )
+from backend.services.batch_service import run_batch_evaluation_sync
 from backend.services.evaluation_orchestrator import get_orchestrator
 from backend.services.kb_ingestion_service import build_knowledge_base, get_kb_status
 from backend.services.rag_retrieval_service import get_rag_service
@@ -260,6 +262,41 @@ async def evaluate_with_document(
     result = orchestrator.evaluate(submission)
     await _save_result(db, result)
     return result
+
+
+# ──────────────────── Batch Evaluation (M3.4) ─────────────────
+
+@router.post("/evaluate/batch", response_model=BatchEvaluationResponse, tags=["Evaluation"])
+async def evaluate_batch_csv(
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Upload a CSV of question-answer pairs (columns: question, ai_response,
+    optional reference_answer, optional source_document) and evaluate all valid rows.
+    """
+    filename = file.filename or "batch.csv"
+    if not filename.lower().endswith(".csv"):
+        raise HTTPException(status_code=422, detail="Only .csv files are supported for batch evaluation.")
+
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=422, detail="Uploaded CSV file is empty.")
+
+    orchestrator = get_orchestrator()
+    try:
+        batch_response, completed_results = run_batch_evaluation_sync(
+            csv_bytes=content,
+            filename=filename,
+            orchestrator=orchestrator,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    for res in completed_results:
+        await _save_result(db, res)
+
+    return batch_response
 
 
 # ──────────────────── Background Helpers ──────────────────────

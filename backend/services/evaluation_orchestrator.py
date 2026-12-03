@@ -27,6 +27,7 @@ from backend.schemas.models import (
 )
 from backend.services.gemini_service import get_gemini_service
 from backend.services.rag_retrieval_service import get_rag_service
+from backend.services.verdict_agent import VerdictAgent, get_verdict_agent
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -41,6 +42,7 @@ class EvaluationOrchestrator:
     def __init__(self):
         self._rag = get_rag_service()
         self._gemini = get_gemini_service()
+        self._verdict_agent = get_verdict_agent()
 
     def evaluate(self, submission: EvaluationSubmission) -> EvaluationResult:
         """
@@ -165,15 +167,21 @@ class EvaluationOrchestrator:
                 weight=settings.weight_completeness,
                 explanation=comp["explanation"],
                 evidence=comp.get("evidence_used", []),
+                addressed_aspects=comp.get("addressed_aspects", []),
+                missing_aspects=comp.get("missing_aspects", []),
             )
         except Exception as exc:
             logger.error("Completeness judge failed: %s", exc)
             result.completeness = self._fallback_score("completeness", settings.weight_completeness, str(exc))
 
-        # ── Step 6: Scoring & Verdict ──────────────────────────────
-        result.overall_score = self._compute_overall_score(result)
-        result.verdict = self._determine_verdict(result)
-        result.summary = self._generate_summary(result)
+        # ── Step 6: Verdict Agent Scoring & Synthesis (M3.2) ───────
+        decision = self._verdict_agent.evaluate(result)
+        result.overall_score = decision.overall_score
+        result.verdict = decision.verdict
+        result.verdict_label = decision.verdict_label
+        result.major_issues = decision.major_issues
+        result.consolidated_reasoning = decision.consolidated_reasoning
+        result.summary = decision.summary
 
         result.status = EvaluationStatus.COMPLETED
         result.completed_at = datetime.utcnow()
@@ -187,46 +195,16 @@ class EvaluationOrchestrator:
 
     def _compute_overall_score(self, result: EvaluationResult) -> float:
         """Weighted average of all dimension scores, skipping failed agents."""
-        total_weight = 0.0
-        weighted_sum = 0.0
-        for dim in [result.relevance, result.accuracy, result.hallucination, result.completeness]:
-            if dim:
-                # Skip dimensions where the agent failed (fallback explanation marker)
-                if "Agent temporarily unavailable" in (dim.explanation or ""):
-                    logger.warning("Skipping failed dimension '%s' from score calculation.", dim.dimension)
-                    continue
-                weighted_sum += dim.score * dim.weight
-                total_weight += dim.weight
-        if total_weight == 0:
-            return 0.0
-        return round(weighted_sum / total_weight, 2)
+        return VerdictAgent().compute_weighted_score(result)
 
     def _determine_verdict(self, result: EvaluationResult) -> Verdict:
-        """Map overall score to a verdict."""
-        score = result.overall_score or 0.0
-        # Severe hallucination always fails
-        if result.hallucination_level == HallucinationLevel.SEVERE:
-            return Verdict.FAIL
-        if score >= 7.0:
-            return Verdict.PASS
-        elif score >= 4.0:
-            return Verdict.PARTIAL
-        else:
-            return Verdict.FAIL
+        """Map overall score and critical rules to a verdict."""
+        return VerdictAgent().determine_verdict(result)
 
     def _generate_summary(self, result: EvaluationResult) -> str:
         """Build a concise human-readable summary of the evaluation."""
-        parts = [
-            f"Overall Score: {result.overall_score}/10 — Verdict: {result.verdict}",
-        ]
-        for dim in [result.relevance, result.accuracy, result.hallucination, result.completeness]:
-            if dim:
-                parts.append(f"• {dim.dimension.capitalize()}: {dim.score}/10 — {dim.explanation[:120]}")
-        if result.hallucination_level:
-            parts.append(f"• Hallucination Level: {result.hallucination_level.value.upper()}")
-        if result.flagged_claims:
-            parts.append(f"• Flagged Hallucinated Claims: {len(result.flagged_claims)} statement(s) identified")
-        return "\n".join(parts)
+        verdict_label = result.verdict_label or (result.verdict.value if result.verdict else "UNKNOWN")
+        return VerdictAgent().build_summary(result, verdict_label, result.major_issues)
 
     @staticmethod
     def _fallback_score(dimension: str, weight: float, error: str) -> DimensionScore:
