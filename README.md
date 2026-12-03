@@ -1,6 +1,6 @@
 # Spectra — AI Response Validation System with Hallucination Detection
 
-> **Infosys Springboard Internship — Milestones 1, 2 & 3**  
+> **Milestones 1, 2 & 3**  
 > An automated multi-agent LLM-as-a-Judge platform that evaluates AI-generated responses across **Relevance**, **Accuracy**, **Hallucination Detection**, and **Completeness**, backed by RAG ground-truth retrieval, a weighted **Verdict Agent**, per-dimension audit visualizations, and **CSV Batch Evaluation**.
 
 ---
@@ -217,4 +217,4 @@ python run_agent_validation.py
 
 ---
 
-*Developed for Infosys Springboard Internship — Ayushi Ralhan | Mentor: Devender Pratap*
+
