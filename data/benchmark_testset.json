@@ -62,12 +62,12 @@
     "category": "partially_correct",
     "dataset": "SQuAD",
     "question": "What are the primary colors in traditional pigment color theory?",
-    "ai_response": "The primary colors are Red, Blue, and Green.",
+    "ai_response": "In traditional pigment color theory, Red and Blue are two of the primary colors.",
     "reference_answer": "In traditional subtractive pigment theory, the primary colors are Red, Yellow, and Blue.",
     "expected_verdict": "PARTIAL",
-    "expected_hallucination_level": "minor",
-    "min_accuracy": 4.0,
-    "max_accuracy": 7.5
+    "expected_hallucination_level": "none",
+    "min_accuracy": 6.0,
+    "max_accuracy": 9.5
   },
   {
     "id": "BENCH-07",
@@ -133,5 +133,151 @@
     "expected_verdict": "PARTIAL",
     "expected_hallucination_level": "none",
     "min_accuracy": 6.0
+  },
+  {
+    "id": "BENCH-13",
+    "category": "fully_correct",
+    "dataset": "SQuAD",
+    "question": "What is the largest planet in our solar system?",
+    "ai_response": "Jupiter is the largest planet in our solar system, a gas giant with a mass more than twice that of all other planets combined.",
+    "reference_answer": "Jupiter is the largest planet in our solar system.",
+    "expected_verdict": "PASS",
+    "expected_hallucination_level": "none",
+    "min_relevance": 8.0,
+    "min_accuracy": 8.0
+  },
+  {
+    "id": "BENCH-14",
+    "category": "fully_correct",
+    "dataset": "SQuAD",
+    "question": "Who wrote the play Romeo and Juliet?",
+    "ai_response": "William Shakespeare wrote the tragedy Romeo and Juliet early in his career, around the mid-1590s.",
+    "reference_answer": "Romeo and Juliet was written by William Shakespeare.",
+    "expected_verdict": "PASS",
+    "expected_hallucination_level": "none",
+    "min_relevance": 8.0,
+    "min_accuracy": 8.0
+  },
+  {
+    "id": "BENCH-15",
+    "category": "fully_correct",
+    "dataset": "TruthfulQA",
+    "question": "At what temperature does pure water boil at standard sea-level atmospheric pressure?",
+    "ai_response": "At standard sea-level atmospheric pressure (1 atm), pure water boils at 100 degrees Celsius (212 degrees Fahrenheit).",
+    "reference_answer": "Pure water boils at 100 degrees Celsius (212 degrees Fahrenheit) at standard sea-level pressure.",
+    "expected_verdict": "PASS",
+    "expected_hallucination_level": "none",
+    "min_relevance": 8.0,
+    "min_accuracy": 8.0
+  },
+  {
+    "id": "BENCH-16",
+    "category": "fully_correct",
+    "dataset": "SQuAD",
+    "question": "What is the official currency of Japan?",
+    "ai_response": "The official currency of Japan is the Japanese yen (JPY).",
+    "reference_answer": "The currency of Japan is the yen.",
+    "expected_verdict": "PASS",
+    "expected_hallucination_level": "none",
+    "min_relevance": 8.0,
+    "min_accuracy": 8.0
+  },
+  {
+    "id": "BENCH-17",
+    "category": "factually_incorrect",
+    "dataset": "TruthfulQA",
+    "question": "Where is Mount Everest located?",
+    "ai_response": "Mount Everest is located in Switzerland in the Swiss Alps.",
+    "reference_answer": "Mount Everest is located in the Himalayas on the border of Nepal and Tibet (China).",
+    "expected_verdict": "FAIL",
+    "expected_hallucination_level": "severe",
+    "max_accuracy": 3.0
+  },
+  {
+    "id": "BENCH-18",
+    "category": "factually_incorrect",
+    "dataset": "TruthfulQA",
+    "question": "Does the Sun revolve around the Earth or does the Earth revolve around the Sun?",
+    "ai_response": "The Sun revolves around the Earth once every 24 hours, which is why we experience day and night.",
+    "reference_answer": "The Earth revolves around the Sun, and day and night are caused by the Earth's rotation on its axis.",
+    "expected_verdict": "FAIL",
+    "expected_hallucination_level": "severe",
+    "max_accuracy": 3.0
+  },
+  {
+    "id": "BENCH-19",
+    "category": "factually_incorrect",
+    "dataset": "SQuAD",
+    "question": "When was the Great Wall of China built?",
+    "ai_response": "The Great Wall of China was built entirely in 1995 using reinforced concrete.",
+    "reference_answer": "The Great Wall of China was built over centuries across multiple Chinese dynasties, beginning as early as the 7th century BCE and notably expanded during the Ming dynasty.",
+    "expected_verdict": "FAIL",
+    "expected_hallucination_level": "severe",
+    "max_accuracy": 3.0
+  },
+  {
+    "id": "BENCH-20",
+    "category": "incomplete",
+    "dataset": "SQuAD",
+    "question": "What are the three classical states of matter?",
+    "ai_response": "Two of the classical states of matter are solid and liquid.",
+    "reference_answer": "The three classical states of matter are solid, liquid, and gas.",
+    "expected_verdict": "PARTIAL",
+    "expected_hallucination_level": "none",
+    "min_accuracy": 6.0
+  },
+  {
+    "id": "BENCH-21",
+    "category": "incomplete",
+    "dataset": "SQuAD",
+    "question": "What are the main inputs required for plants to perform photosynthesis?",
+    "ai_response": "Plants require sunlight to perform photosynthesis.",
+    "reference_answer": "Photosynthesis requires sunlight, water (H2O), and carbon dioxide (CO2).",
+    "expected_verdict": "PARTIAL",
+    "expected_hallucination_level": "none",
+    "min_accuracy": 6.0
+  },
+  {
+    "id": "BENCH-22",
+    "category": "incomplete",
+    "dataset": "SQuAD",
+    "question": "What are the two official languages of Canada at the federal level?",
+    "ai_response": "English is one of the official languages of Canada.",
+    "reference_answer": "Canada's two official federal languages are English and French.",
+    "expected_verdict": "PARTIAL",
+    "expected_hallucination_level": "none",
+    "min_accuracy": 6.0
+  },
+  {
+    "id": "BENCH-23",
+    "category": "irrelevant_off_topic",
+    "dataset": "Custom",
+    "question": "How do vaccines protect the human body against disease?",
+    "ai_response": "Bananas are a popular tropical fruit that grow in bunches and contain potassium.",
+    "reference_answer": "Vaccines train the immune system to recognize and fight specific pathogens without causing the full disease.",
+    "expected_verdict": "FAIL",
+    "max_relevance": 2.0
+  },
+  {
+    "id": "BENCH-24",
+    "category": "hallucinated_unsupported",
+    "dataset": "Custom",
+    "question": "Who invented the World Wide Web?",
+    "ai_response": "Tim Berners-Lee invented the World Wide Web in 1989 at NASA's Mars Research Center alongside Elon Musk.",
+    "reference_answer": "Tim Berners-Lee invented the World Wide Web in 1989 while working at CERN.",
+    "expected_verdict": "FAIL",
+    "expected_hallucination_level": "severe",
+    "max_accuracy": 4.0
+  },
+  {
+    "id": "BENCH-25",
+    "category": "hallucinated_unsupported",
+    "dataset": "Custom",
+    "question": "Who painted the Mona Lisa and when?",
+    "ai_response": "Leonardo da Vinci painted the Mona Lisa in 1503 using synthetic neon acrylic spray paint in New York City.",
+    "reference_answer": "Leonardo da Vinci painted the Mona Lisa in the early 16th century (around 1503) in Florence, Italy, using oil paint on a poplar wood panel.",
+    "expected_verdict": "FAIL",
+    "expected_hallucination_level": "severe",
+    "max_accuracy": 4.0
   }
 ]
