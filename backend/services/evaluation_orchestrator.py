@@ -22,6 +22,7 @@ from backend.schemas.models import (
     EvaluationResult,
     EvaluationStatus,
     EvaluationSubmission,
+    EvidenceChunk,
     HallucinationLevel,
     Verdict,
 )
@@ -62,18 +63,31 @@ class EvaluationOrchestrator:
             model_used=settings.gemini_model,
         )
 
-        # ── Step 1: RAG Retrieval ──────────────────────────────────
+        # ── Step 1: RAG Retrieval + Source Document Grounding ──────
+        evidence_chunks: list[EvidenceChunk] = []
+        if submission.source_document and submission.source_document.strip():
+            doc_text = submission.source_document.strip()[:6000]
+            evidence_chunks.append(
+                EvidenceChunk(
+                    chunk_id="source_document_0",
+                    text=doc_text,
+                    dataset="source_document",
+                    score=1.0,
+                    metadata={"source": "user_provided"},
+                )
+            )
         try:
-            evidence_chunks = self._rag.retrieve_for_evaluation(
+            rag_chunks = self._rag.retrieve_for_evaluation(
                 question=submission.question,
                 ai_response=submission.ai_response,
             )
-            result.retrieved_evidence = evidence_chunks
-            evidence_texts = [c.text for c in evidence_chunks]
-            logger.info("Retrieved %d evidence chunks.", len(evidence_chunks))
+            evidence_chunks.extend(rag_chunks)
+            logger.info("Total evidence chunks (source_doc + RAG): %d.", len(evidence_chunks))
         except Exception as exc:
             logger.error("RAG retrieval failed: %s", exc)
-            evidence_texts = []
+
+        result.retrieved_evidence = evidence_chunks
+        evidence_texts = [c.text for c in evidence_chunks]
 
         # If Gemini is not configured, return a retrieval-only result
         if not settings.gemini_configured:

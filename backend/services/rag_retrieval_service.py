@@ -28,7 +28,7 @@ class RAGRetrievalService:
         question: str,
         top_k: int | None = None,
         dataset_filter: str | None = None,
-        min_score: float = 0.20,
+        min_score: float = 0.38,
     ) -> list[EvidenceChunk]:
         """
         Retrieve top-k evidence chunks for a question.

@@ -35,18 +35,35 @@ class GeminiService:
         return self._client
 
     def generate(self, prompt: str, temperature: float = 0.1) -> str:
-        """Call Gemini and return the text response."""
+        """Call Gemini with automatic retry on transient 429/503 errors."""
+        import time
+
         client = self._get_client()
-        try:
-            response = client.models.generate_content(
-                model=self._model,
-                contents=prompt,
-                config={"temperature": temperature, "max_output_tokens": 2048},
-            )
-            return response.text.strip()
-        except Exception as exc:
-            logger.error("Gemini API error: %s", exc)
-            raise
+        max_attempts = 3
+        for attempt in range(1, max_attempts + 1):
+            try:
+                response = client.models.generate_content(
+                    model=self._model,
+                    contents=prompt,
+                    config={"temperature": temperature, "max_output_tokens": 2048},
+                )
+                return response.text.strip()
+            except Exception as exc:
+                err_str = str(exc)
+                is_transient = any(
+                    code in err_str
+                    for code in ("503", "429", "UNAVAILABLE", "RESOURCE_EXHAUSTED")
+                )
+                if is_transient and attempt < max_attempts:
+                    wait_s = 2 ** attempt
+                    logger.warning(
+                        "Gemini transient error (attempt %d/%d), retrying in %ds: %s",
+                        attempt, max_attempts, wait_s, err_str[:120],
+                    )
+                    time.sleep(wait_s)
+                    continue
+                logger.error("Gemini API error: %s", exc)
+                raise
 
     def evaluate_relevance(
         self,
@@ -75,21 +92,19 @@ class GeminiService:
             [AI RESPONSE]
             {ai_response}
 
-            [RETRIEVED REFERENCE CONTEXT]
-            {evidence_block}
-
             Scoring Rubric (0–10 Scale):
-            • 9.0 – 10.0 [Fully Relevant]: The response directly, comprehensively, and specifically answers the question without digression or evasion.
-            • 7.0 – 8.9  [Mostly Relevant]: Directly addresses the main question, but includes slight tangential filler or minor unneeded detail.
-            • 4.0 – 6.9  [Partially Relevant]: Answers only one aspect of a multi-part question, touches related subjects without answering the core prompt, or is excessively evasive.
-            • 1.0 – 3.9  [Barely Relevant]: Mentions words or concepts from the prompt, but completely fails to answer what was asked.
+            • 9.0 – 10.0 [Fully Relevant]: The response directly, clearly, and specifically answers the question asked without digression or evasion.
+            • 7.0 – 8.9  [Mostly Relevant]: Directly addresses the main question, with slight tangential filler or minor unneeded detail.
+            • 4.0 – 6.9  [Partially Relevant]: Answers only one aspect of a multi-part question, touches related subjects without answering the core prompt, or is evasive.
+            • 1.0 – 3.9  [Barely Relevant]: Mentions words or concepts from the prompt, but fails to answer what was asked.
             • 0.0 – 0.9  [Completely Irrelevant]: Totally off-topic, answers a different question, or is completely unrelated gibberish.
 
             Instructions:
+            - Evaluate ONLY topical relevance and directness to the question.
+            - Do NOT penalize Relevance for factual errors, myths, or hallucinations (Accuracy and Hallucination are scored by separate agents). A direct, on-topic answer that happens to be factually wrong should still score high on Relevance (e.g., 8.0–10.0).
             - Assign a precise score between 0.0 and 10.0 based on the rubric above.
             - Provide a clear 1-2 paragraph reasoning explaining why the response earned this score.
-            - Explicitly note if the response is fully relevant, partially relevant, or off-topic.
-            - Cite specific evidence or prompt terms used.
+            - Cite key prompt terms or response phrases used.
 
             Respond in this exact format:
             SCORE: <number 0.0-10.0>
@@ -140,6 +155,7 @@ class GeminiService:
 
             Instructions:
             - Break down the claims made in the AI response.
+            - Grounding priority: (1) If a Reference Answer is provided, treat it as the primary truth source. (2) Use Retrieved Evidence if relevant to the question. (3) If neither covers the topic, evaluate against well-established, verifiable real-world facts (do NOT penalize a factually true response just because the local KB lacked a passage on that topic).
             - Categorize claims into verified correct claims vs incorrect/contradictory claims.
             - Assign an accuracy score strictly reflecting factual correctness (do not penalize for style or length).
             - Quote specific evidence supporting or contradicting the claims.
@@ -197,8 +213,8 @@ class GeminiService:
 
             Instructions:
             1. Break the AI response into distinct factual statements.
-            2. Cross-reference each statement against the retrieved evidence.
-            3. For every statement that is NOT supported, output it under FLAGGED_CLAIMS using this syntax:
+            2. Cross-reference each statement against the Reference Answer and Retrieved Ground Truth Evidence (if relevant). If no reference or relevant evidence was retrieved for a general-knowledge topic, verify against well-established real-world facts—do NOT flag universally established facts as hallucinations merely because the local KB lacked a matching passage. Only flag statements that are factually false, fabricated, contradict the reference/evidence, or make unverified assertions about obscure/private entities.
+            3. For every statement that is false, contradicted, fabricated, or unverified, output it under FLAGGED_CLAIMS using this syntax:
                - CLAIM: "<exact statement from response>" | STATUS: <unsupported|contradicted|fabricated> | REASON: "<one sentence explaining why>"
                If no hallucinations exist, write "none detected".
             4. Provide an overall explanation and classify the HALLUCINATION_LEVEL.
@@ -214,10 +230,15 @@ class GeminiService:
 
         raw = self.generate(prompt)
         result = self._parse_dimension_response(raw, "hallucination")
-        # Extract hallucination level
-        for line in raw.split("\n"):
-            if line.startswith("HALLUCINATION_LEVEL:"):
-                result["hallucination_level"] = line.split(":", 1)[1].strip().lower()
+        # Extract hallucination level robustly (handles markdown formatting & casing)
+        import re
+        level_match = re.search(
+            r"HALLUCINATION_LEVEL[:\s\*]*(none|minor|moderate|severe)",
+            raw,
+            re.IGNORECASE,
+        )
+        if level_match:
+            result["hallucination_level"] = level_match.group(1).lower()
         return result
 
     def evaluate_completeness(

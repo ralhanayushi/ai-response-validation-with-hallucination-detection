@@ -166,7 +166,7 @@ def run_benchmark_validation(
         f"| **Hallucination Level Accuracy** | **{hal_acc}%** ({hallucination_matches}/{len(cases)}) | $\\ge 75\\%$ |",
         f"| **False Positive Count** | **{false_positives}** | $0$ (Low false alarms) |",
         f"| **False Negative Count** | **{false_negatives}** | $0$ (Catches severe falsehoods) |",
-        f"| **Avg Evaluation Latency** | **{round(total_time / len(cases), 2)}s per sample** | $< 25\\text{s}$ |",
+        f"| **Avg Evaluation Latency** | **{round(total_time / len(cases), 2)}s per sample** | $< 25\\text{{s}}$ |",
         "",
         "---",
         "",
