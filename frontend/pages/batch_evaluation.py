@@ -17,8 +17,9 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from backend.schemas.models import BatchItemResult, EvaluationResult
+from backend.schemas.models import BatchEvaluationResponse, BatchItemResult, EvaluationResult
 from backend.services.batch_service import compute_batch_stats, parse_and_validate_csv
+from backend.services.pdf_report_service import generate_batch_pdf_report
 from frontend.config import API_BASE
 
 
@@ -286,15 +287,35 @@ def _render_batch_results(items: list[BatchItemResult], filename: str):
     df_out = pd.DataFrame(table_rows)
     st.dataframe(df_out, use_container_width=True, hide_index=True)
 
-    # Export CSV
+    # Export CSV & Structured PDF Report (M4.2)
     csv_buf = io.StringIO()
     df_out.to_csv(csv_buf, index=False)
-    st.download_button(
-        label="⬇️ Export Batch Results as CSV",
-        data=csv_buf.getvalue(),
-        file_name=f"results_{filename}",
-        mime="text/csv",
+    batch_obj = BatchEvaluationResponse(
+        batch_id=Path(filename).stem,
+        filename=filename,
+        stats=stats,
+        items=items,
     )
+    st.session_state["last_batch_result"] = batch_obj
+
+    exp_c1, exp_c2 = st.columns(2)
+    with exp_c1:
+        st.download_button(
+            label="⬇️ Export Batch Results as CSV",
+            data=csv_buf.getvalue(),
+            file_name=f"results_{filename}",
+            mime="text/csv",
+            use_container_width=True,
+        )
+    with exp_c2:
+        pdf_bytes = generate_batch_pdf_report(batch_obj)
+        st.download_button(
+            label="📄 Export Structured PDF Report",
+            data=pdf_bytes,
+            file_name=f"report_{Path(filename).stem}.pdf",
+            mime="application/pdf",
+            use_container_width=True,
+        )
 
     st.write("")
     st.markdown("""

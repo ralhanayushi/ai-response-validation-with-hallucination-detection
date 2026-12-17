@@ -37,6 +37,14 @@ As AI-generated content becomes ubiquitous, there is a critical need to programm
 | **M3.3 — Per-Dimension Scoring & Results Display** | Dark glassmorphic UI displaying overall verdict card, composite score, consolidated reasoning, major issues, 4 individual dimension cards with progress bars, reasoning & evidence expanders, flagged hallucination cards, completeness coverage/omissions, and historical audit logs. | `frontend/pages/submit_evaluation.py`, `frontend/pages/view_results.py`, `frontend/app.py` |
 | **M3.4 — Batch Evaluation Module** | CSV upload (`question`, `ai_response`, optional `reference_answer`, `source_document`), pre-run row validation, error-isolated execution through the orchestrator, live progress bar, aggregated stats (avg scores, Pass/Needs Improvement/Fail counts, hallucination frequency %), results table, CSV export, and per-record inspector. | `backend/services/batch_service.py`, `backend/api/routes.py` (`/evaluate/batch`), `frontend/pages/batch_evaluation.py`, `tests/test_milestone3.py` |
 
+### Milestone 4 — Scoring Dashboard, PDF Export, E2E Testing & Final Report
+| Sub-Milestone | Scope & Implementation | Key Files |
+|---|---|---|
+| **M4.1 — Evaluation Scoring Dashboard** | Interactive Plotly analytics dashboard visualizing Pass/Needs Improvement/Fail rates, average dimension scores, hallucination severity frequency, and quality trends across batch runs and SQLite history. | `frontend/pages/scoring_dashboard.py`, `frontend/app.py` |
+| **M4.2 — Structured PDF Report Export** | ReportLab-powered PDF summary report generator with Executive Summary, Dimension Breakdown, Flagged Responses & Hallucination Audit, and data-driven Improvement Recommendations. | `backend/services/pdf_report_service.py`, `backend/api/routes.py` (`/evaluate/batch/report/pdf`) |
+| **M4.3 — End-to-End & Consistency Testing** | End-to-end verification across single, batch, PDF export, and history endpoints (`51 passed` unit/integration tests + `25/25` live benchmark verdict accuracy). | `tests/test_milestone4.py`, `docs/MILESTONE_2_VALIDATION_REPORT.md` |
+| **M4.4 — Final Report & Two-System Demo** | Comparative evaluation of two distinct AI systems (Grounded RAG Assistant vs. Unverified Baseline Model) with exported PDFs and final project report. | `run_two_system_comparison.py`, `docs/TWO_SYSTEM_EVALUATION.md`, `docs/FINAL_PROJECT_REPORT.md` |
+
 ---
 
 ## System Architecture
@@ -95,6 +103,7 @@ ai-response-validator/
 │       ├── gemini_service.py           # Gemini LLM-as-a-Judge & structured parser
 │       ├── verdict_agent.py            # Weighted Verdict Agent & reasoning synthesis
 │       ├── batch_service.py            # CSV validation, batch runner & summary stats
+│       ├── pdf_report_service.py       # ReportLab structured PDF report generator
 │       └── evaluation_orchestrator.py  # Multi-agent pipeline coordinator
 ├── frontend/
 │   ├── app.py                          # Streamlit multi-page app & glassmorphic theme
@@ -102,22 +111,31 @@ ai-response-validator/
 │   └── pages/
 │       ├── dashboard.py                # Overview HUD & architecture workflow
 │       ├── submit_evaluation.py        # Single evaluation form & per-dimension results
-│       ├── batch_evaluation.py         # CSV batch upload, live progress & analytics
+│       ├── batch_evaluation.py         # CSV batch upload, live progress & PDF/CSV export
+│       ├── scoring_dashboard.py        # Plotly analytics dashboard & PDF export (M4.1)
 │       ├── view_results.py             # Historical audit logs & dimension breakdown
 │       ├── knowledge_base.py           # KB build & semantic retrieval tester
 │       └── settings.py                 # System configuration guide
 ├── data/
-│   ├── benchmark_testset.json          # 12 curated TruthfulQA/SQuAD benchmark cases
+│   ├── benchmark_testset.json          # 25 curated TruthfulQA/SQuAD/custom benchmark cases
+│   ├── system_a_grounded_responses.csv # Two-system demo: Grounded RAG Assistant
+│   ├── system_b_hallucinating_responses.csv # Two-system demo: Unverified Baseline
 │   ├── chroma_db/                      # ChromaDB persistent storage (gitignored)
 │   └── submissions/                    # SQLite database (gitignored)
+├── docs/
+│   ├── FINAL_PROJECT_REPORT.md         # Complete M1–M4 project report
+│   ├── TWO_SYSTEM_EVALUATION.md        # Comparative 2-system evaluation results
+│   └── MILESTONE_2_VALIDATION_REPORT.md # 25-case live benchmark validation report
 ├── tests/
 │   ├── test_kb_ingestion.py            # Chunking & cleaning tests
 │   ├── test_schemas.py                 # Input & schema validation tests
 │   ├── test_orchestrator.py            # Pipeline & scoring tests (mocked LLM)
 │   ├── test_milestone2_agents.py       # M2.1–M2.4 agent & benchmark tests
 │   ├── test_milestone3.py              # M3.1–M3.4 completeness, verdict & batch tests
+│   ├── test_milestone4.py              # M4.1–M4.3 dashboard, PDF export & E2E tests
 │   └── test_api_endpoints.py           # FastAPI endpoint tests
-├── run_agent_validation.py             # 12-case benchmark validation runner
+├── run_agent_validation.py             # 25-case benchmark validation runner
+├── run_two_system_comparison.py        # Two-system comparative demo runner (M4.4)
 ├── ARCHITECTURE.md                     # System architecture documentation
 ├── requirements.txt
 ├── runtime.txt                         # Python 3.11.9
@@ -132,7 +150,7 @@ ai-response-validator/
 
 | Component | Technology |
 |---|---|
-| **Frontend** | Streamlit (Dark Glassmorphic UI) + Pandas |
+| **Frontend** | Streamlit (Dark Glassmorphic UI), Plotly + Pandas |
 | **Backend** | FastAPI + Uvicorn |
 | **Validation** | Pydantic v2 + `pydantic-settings` |
 | **LLM Judge** | Google Gemini (`google-genai` SDK, `gemini-flash-lite-latest`) |
@@ -182,13 +200,18 @@ python -m streamlit run frontend/app.py
 ## Running Tests
 
 ```bash
-python -m pytest tests/test_milestone3.py tests/test_milestone2_agents.py tests/test_orchestrator.py tests/test_schemas.py tests/test_kb_ingestion.py -v
+python -m pytest tests/test_milestone4.py tests/test_milestone3.py tests/test_milestone2_agents.py tests/test_orchestrator.py tests/test_schemas.py tests/test_kb_ingestion.py -v
 ```
-All **47 unit tests** pass (Gemini calls are mocked in unit tests).
+All **51 unit & integration tests** pass (Gemini calls are mocked in unit tests).
 
-To run the 12-case live benchmark validation against Gemini:
+To run the 25-case live benchmark validation against Gemini:
 ```bash
 python run_agent_validation.py
+```
+
+To run the two-system comparative demonstration (Milestone 4.4):
+```bash
+python run_two_system_comparison.py
 ```
 
 ---
@@ -201,6 +224,7 @@ python run_agent_validation.py
 | `POST` | `/api/v1/evaluate/sync` | Submit and evaluate synchronously |
 | `POST` | `/api/v1/evaluate` | Submit evaluation (background async) |
 | `POST` | `/api/v1/evaluate/batch` | Upload CSV for automated batch evaluation (M3.4) |
+| `POST` | `/api/v1/evaluate/batch/report/pdf` | Export structured PDF summary report (M4.2) |
 | `POST` | `/api/v1/evaluate/upload` | Evaluate with uploaded PDF/TXT document |
 | `GET` | `/api/v1/evaluate/{id}` | Retrieve evaluation result by ID |
 | `GET` | `/api/v1/evaluations` | List past evaluations (paginated) |

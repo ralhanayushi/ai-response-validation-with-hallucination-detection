@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc
 
@@ -29,6 +29,7 @@ from backend.schemas.models import (
 from backend.services.batch_service import run_batch_evaluation_sync
 from backend.services.evaluation_orchestrator import get_orchestrator
 from backend.services.kb_ingestion_service import build_knowledge_base, get_kb_status
+from backend.services.pdf_report_service import generate_batch_pdf_report
 from backend.services.rag_retrieval_service import get_rag_service
 from backend.services.vector_store_service import get_vector_store
 
@@ -297,6 +298,27 @@ async def evaluate_batch_csv(
         await _save_result(db, res)
 
     return batch_response
+
+
+@router.post("/evaluate/batch/report/pdf", tags=["Evaluation"])
+async def export_batch_pdf_report(batch: BatchEvaluationResponse):
+    """
+    Generate and download a structured PDF evaluation summary report (M4.2)
+    from a BatchEvaluationResponse payload.
+    """
+    try:
+        pdf_bytes = generate_batch_pdf_report(batch)
+    except Exception as exc:
+        logger.error("PDF report generation failed: %s", exc)
+        raise HTTPException(status_code=500, detail=f"PDF generation failed: {exc}")
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="spectra_report_{batch.batch_id}.pdf"'
+        },
+    )
 
 
 # ──────────────────── Background Helpers ──────────────────────
