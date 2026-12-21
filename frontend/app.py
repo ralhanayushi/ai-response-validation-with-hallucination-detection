@@ -42,19 +42,26 @@ def ensure_backend_running():
 
     def _run_server():
         try:
+            import asyncio
             import uvicorn
+            from backend.config import get_settings
             from backend.main import app as fastapi_app
-            uvicorn.run(fastapi_app, host="127.0.0.1", port=8000, log_level="warning")
+
+            get_settings.cache_clear()
+            config = uvicorn.Config(fastapi_app, host="127.0.0.1", port=8000, log_level="warning")
+            server = uvicorn.Server(config)
+            server.install_signal_handlers = lambda: None
+            asyncio.run(server.serve())
         except Exception as e:
             print(f"Error starting background backend: {e}")
 
     server_thread = threading.Thread(target=_run_server, daemon=True)
     server_thread.start()
 
-    # Wait up to 10 seconds for backend to become healthy
-    for _ in range(20):
+    # Wait up to 20 seconds for backend to become healthy (cold start on Streamlit Cloud)
+    for _ in range(40):
         try:
-            r = httpx.get("http://127.0.0.1:8000/api/v1/health", timeout=0.5)
+            r = httpx.get("http://127.0.0.1:8000/api/v1/health", timeout=1.0)
             if r.status_code == 200:
                 return True
         except Exception:
