@@ -66,10 +66,10 @@ def ensure_backend_running():
         server_thread = threading.Thread(target=_run_server, daemon=True)
         server_thread.start()
 
-    # Wait up to 25 seconds for backend to become healthy (cold start on Streamlit Cloud)
-    for _ in range(50):
+    # Brief 2s wait so Streamlit /healthz responds immediately (in-process fallback handles calls if still warming)
+    for _ in range(4):
         try:
-            r = httpx.get("http://127.0.0.1:8000/api/v1/health", timeout=1.0)
+            r = httpx.get("http://127.0.0.1:8000/api/v1/health", timeout=0.5)
             if r.status_code == 200:
                 return True
         except Exception:

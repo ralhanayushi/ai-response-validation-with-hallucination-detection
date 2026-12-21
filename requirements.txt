@@ -25,7 +25,8 @@ chromadb==0.5.20
 # NLP & Data
 huggingface-hub==0.26.3
 datasets==3.1.0
-numpy>=1.26.4
+numpy==1.26.4
+pyarrow<18.0.0
 pandas==2.2.3
 scikit-learn==1.5.2
 
