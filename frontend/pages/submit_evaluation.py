@@ -4,7 +4,7 @@ Submit Evaluation Page — M1.3: Evaluation Input Module & M2 Multi-Agent Auditi
 import json
 import streamlit as st
 import httpx
-from frontend.config import API_BASE
+from frontend.config import API_BASE, evaluate_with_fallback
 
 
 def render():
@@ -132,16 +132,10 @@ def render():
                         "reference_answer": reference_answer.strip() if reference_answer else None,
                         "source_document": source_document.strip() if source_document else None,
                     }
-                    resp = httpx.post(f"{API_BASE}/evaluate/sync", json=payload, timeout=60)
-                    if resp.status_code == 200:
-                        data = resp.json()
-                        st.session_state["latest_result"] = data
-                        st.success("✅ Multi-agent audit completed successfully!")
-                        st.rerun()
-                    else:
-                        st.error(f"Evaluation error ({resp.status_code}): {resp.text[:300]}")
-                except httpx.ConnectError:
-                    st.error("❌ Cannot connect to backend (port 8000). Ensure the backend server is running.")
+                    data = evaluate_with_fallback(payload, timeout=90)
+                    st.session_state["latest_result"] = data
+                    st.success("✅ Multi-agent audit completed successfully!")
+                    st.rerun()
                 except Exception as exc:
                     st.error(f"❌ Evaluation error: {exc}")
 

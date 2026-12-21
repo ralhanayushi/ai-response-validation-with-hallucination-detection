@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from backend.schemas.models import BatchEvaluationResponse, BatchItemResult, EvaluationResult
 from backend.services.batch_service import compute_batch_stats, parse_and_validate_csv
 from backend.services.pdf_report_service import generate_batch_pdf_report
-from frontend.config import API_BASE
+from frontend.config import API_BASE, evaluate_with_fallback
 
 
 SAMPLE_CSV = """question,ai_response,reference_answer
@@ -142,32 +142,19 @@ def _execute_batch_with_progress(valid_rows: list[dict], invalid_items: list[Bat
                 "reference_answer": row.get("reference_answer"),
                 "source_document": row.get("source_document"),
             }
-            resp = httpx.post(f"{API_BASE}/evaluate/sync", json=payload, timeout=90)
-            if resp.status_code == 200:
-                res_obj = EvaluationResult(**resp.json())
-                all_items.append(
-                    BatchItemResult(
-                        row_number=row["row_number"],
-                        evaluation_id=res_obj.evaluation_id,
-                        question=row["question"],
-                        ai_response=row["ai_response"],
-                        reference_answer=row.get("reference_answer"),
-                        status="completed",
-                        result=res_obj,
-                    )
+            res_dict = evaluate_with_fallback(payload, timeout=90)
+            res_obj = EvaluationResult(**res_dict)
+            all_items.append(
+                BatchItemResult(
+                    row_number=row["row_number"],
+                    evaluation_id=res_obj.evaluation_id,
+                    question=row["question"],
+                    ai_response=row["ai_response"],
+                    reference_answer=row.get("reference_answer"),
+                    status="completed",
+                    result=res_obj,
                 )
-            else:
-                all_items.append(
-                    BatchItemResult(
-                        row_number=row["row_number"],
-                        question=row["question"],
-                        ai_response=row["ai_response"],
-                        reference_answer=row.get("reference_answer"),
-                        status="failed",
-                        error=f"HTTP {resp.status_code}: {resp.text[:200]}",
-                        result=None,
-                    )
-                )
+            )
         except Exception as exc:
             all_items.append(
                 BatchItemResult(
