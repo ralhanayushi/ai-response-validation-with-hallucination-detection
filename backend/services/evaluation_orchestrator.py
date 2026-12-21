@@ -104,7 +104,7 @@ class EvaluationOrchestrator:
         # ── Step 2-5: Sequential Execution of 4 Judge Agents ─────
         # Sequential (not parallel) to avoid simultaneous Gemini API calls
         # that cause rate-limit errors and return all-zero scores.
-        DELAY = 1.0  # seconds between calls to respect rate limits
+        DELAY = 0.2  # brief pause between calls; 429 backoff handles rate limits
 
         # -- Relevance Agent --
         try:

@@ -129,12 +129,26 @@ def _render_dimension_bars(stats: BatchSummaryStats):
             )
         ]
     )
-    fig.add_vline(x=7.0, line_dash="dash", line_color="#10b981", annotation_text="Pass (7.0)", annotation_position="top right")
-    fig.add_vline(x=4.0, line_dash="dot", line_color="#f43f5e", annotation_text="Fail (4.0)", annotation_position="bottom right")
+    fig.add_vline(
+        x=7.0,
+        line_dash="dash",
+        line_color="#10b981",
+        annotation_text="Pass (7.0)",
+        annotation_position="top right",
+        annotation_yshift=6,
+    )
+    fig.add_vline(
+        x=4.0,
+        line_dash="dot",
+        line_color="#f43f5e",
+        annotation_text="Fail (4.0)",
+        annotation_position="top left",
+        annotation_yshift=6,
+    )
     fig.update_layout(
         **_PLOTLY_LAYOUT_BASE,
         title=dict(text="Average Dimension Scores (0–10)", font=dict(size=14, color="#f8fafc")),
-        xaxis=dict(range=[0, 11.2], gridcolor="rgba(255,255,255,0.06)", title="Average Score"),
+        xaxis=dict(range=[0, 11.4], dtick=2, gridcolor="rgba(255,255,255,0.06)", title="Average Score"),
         yaxis=dict(autorange="reversed", gridcolor="rgba(255,255,255,0.04)"),
         height=340,
     )
@@ -166,14 +180,33 @@ def _render_hallucination_severity(items: list[BatchItemResult]):
             )
         ]
     )
+    max_val = max(vals) if vals else 0
+    y_top = max(5, int(max_val * 1.2) + 1)
+    # Pick a clean integer tick step so y-axis labels never crowd or overlap
+    if y_top <= 10:
+        y_step = 2
+    elif y_top <= 25:
+        y_step = 5
+    elif y_top <= 60:
+        y_step = 10
+    else:
+        y_step = max(10, ((y_top // 5) + 9) // 10 * 10)
+
     fig.update_layout(
         **_PLOTLY_LAYOUT_BASE,
         title=dict(text="Hallucination Severity Breakdown", font=dict(size=14, color="#f8fafc")),
-        xaxis=dict(gridcolor="rgba(255,255,255,0.04)"),
-        yaxis=dict(gridcolor="rgba(255,255,255,0.06)", title="Response Count", dtick=1),
-        height=330,
+        xaxis=dict(gridcolor="rgba(255,255,255,0.04)", fixedrange=True),
+        yaxis=dict(
+            gridcolor="rgba(255,255,255,0.06)",
+            title="Response Count",
+            range=[0, y_top],
+            tick0=0,
+            dtick=y_step,
+            fixedrange=True,
+        ),
+        height=340,
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 
 
 def _render_quality_trends(items: list[BatchItemResult]):
@@ -199,47 +232,68 @@ def _render_quality_trends(items: list[BatchItemResult]):
         return
 
     df = pd.DataFrame(rows)
+    # Show at most the most recent 30 evaluations so the trend stays readable
+    if len(df) > 30:
+        df = df.tail(30).reset_index(drop=True)
+    df["RollingAvg"] = df["Overall"].rolling(window=5, min_periods=1).mean().round(2)
+
     fig = go.Figure()
     fig.add_trace(
         go.Scatter(
-            x=df["Label"],
+            x=df["Index"],
             y=df["Overall"],
             name="Overall Score",
             mode="lines+markers",
-            line=dict(color="#ffffff", width=3),
-            marker=dict(size=8, color="#a855f7"),
+            line=dict(color="#a855f7", width=2, shape="spline", smoothing=0.6),
+            marker=dict(size=5, color="#c4b5fd"),
+            fill="tozeroy",
+            fillcolor="rgba(168, 85, 247, 0.12)",
         )
     )
     fig.add_trace(
         go.Scatter(
-            x=df["Label"],
+            x=df["Index"],
+            y=df["RollingAvg"],
+            name="5-Eval Trend",
+            mode="lines",
+            line=dict(color="#38bdf8", width=2.5, dash="solid"),
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=df["Index"],
             y=df["Accuracy"],
             name="Accuracy",
-            mode="lines+markers",
-            line=dict(color="#818cf8", width=1.8, dash="dot"),
+            mode="lines",
+            visible="legendonly",
+            line=dict(color="#818cf8", width=1.6, dash="dot"),
         )
     )
     fig.add_trace(
         go.Scatter(
-            x=df["Label"],
+            x=df["Index"],
             y=df["Hallucination"],
             name="Hallucination (10=Clean)",
-            mode="lines+markers",
-            line=dict(color="#f43f5e", width=1.8, dash="dot"),
+            mode="lines",
+            visible="legendonly",
+            line=dict(color="#f43f5e", width=1.6, dash="dot"),
         )
     )
-    fig.add_hline(y=7.0, line_dash="dash", line_color="#10b981", annotation_text="Pass >= 7.0")
-    fig.add_hline(y=4.0, line_dash="dot", line_color="#f43f5e", annotation_text="Fail < 4.0")
+    fig.add_hline(y=7.0, line_dash="dash", line_color="#10b981", annotation_text="Pass ≥ 7.0", annotation_position="top left")
+    fig.add_hline(y=4.0, line_dash="dot", line_color="#f43f5e", annotation_text="Fail < 4.0", annotation_position="bottom left")
 
     fig.update_layout(
-        **_PLOTLY_LAYOUT_BASE,
-        title=dict(text="Quality & Dimension Trends Across Evaluations", font=dict(size=14, color="#f8fafc")),
-        xaxis=dict(title="Evaluation Sequence", gridcolor="rgba(255,255,255,0.04)"),
-        yaxis=dict(title="Score (0–10)", range=[0, 10.8], gridcolor="rgba(255,255,255,0.06)"),
-        legend=dict(orientation="h", yanchor="bottom", y=-0.25, xanchor="center", x=0.5),
-        height=350,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(15, 17, 26, 0.45)",
+        font=dict(family="Plus Jakarta Sans, sans-serif", color="#cbd5e1", size=12),
+        margin=dict(l=24, r=24, t=42, b=64),
+        title=dict(text="Quality Trends (Recent Evaluations)", font=dict(size=14, color="#f8fafc")),
+        xaxis=dict(title="Evaluation #", nticks=6, tickformat="d", gridcolor="rgba(255,255,255,0.04)", fixedrange=True),
+        yaxis=dict(title="Score (0–10)", range=[0, 10.8], dtick=2, gridcolor="rgba(255,255,255,0.06)", fixedrange=True),
+        legend=dict(orientation="h", yanchor="top", y=-0.22, xanchor="center", x=0.5),
+        height=360,
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 
 
 def render():

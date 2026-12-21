@@ -402,8 +402,8 @@ with st.sidebar:
                 <span style="font-size: 0.82rem; font-weight: 600; color: #e2e8f0;">Engine Active</span>
             </div>
             <div style="font-size: 0.76rem; color: #64748b; line-height: 1.4;">
-                Infosys Springboard AI Lab<br>
-                Milestone 4 Complete
+                Multi-Agent Audit Pipeline<br>
+                RAG + LLM-as-a-Judge
             </div>
         </div>
     """, unsafe_allow_html=True)
