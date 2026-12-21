@@ -14,6 +14,13 @@ import streamlit as st
 # Project root on path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+st.set_page_config(
+    page_title="Spectra — AI Response Validator",
+    page_icon="⚡",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
 # Propagate Streamlit secrets to os.environ for backend services (Gemini API key, etc.)
 try:
     for k, v in st.secrets.items():
@@ -56,13 +63,6 @@ def ensure_backend_running():
 
 
 ensure_backend_running()
-
-st.set_page_config(
-    page_title="Spectra — AI Response Validator",
-    page_icon="⚡",
-    layout="wide",
-    initial_sidebar_state="expanded",
-)
 
 # ── Dynamic Glassmorphic Dark-Ambient Theme ────────────────────────
 st.markdown("""
