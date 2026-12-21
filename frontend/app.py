@@ -30,9 +30,12 @@ except Exception:
     pass
 
 
-@st.cache_resource
+_backend_error: str | None = None
+
+
 def ensure_backend_running():
     """Ensure FastAPI backend is running (works automatically in Streamlit Cloud)."""
+    global _backend_error
     try:
         r = httpx.get("http://127.0.0.1:8000/api/v1/health", timeout=1.0)
         if r.status_code == 200:
@@ -40,26 +43,31 @@ def ensure_backend_running():
     except Exception:
         pass
 
-    def _run_server():
-        try:
-            import asyncio
-            import uvicorn
-            from backend.config import get_settings
-            from backend.main import app as fastapi_app
+    if not getattr(ensure_backend_running, "_started", False):
+        ensure_backend_running._started = True
 
-            get_settings.cache_clear()
-            config = uvicorn.Config(fastapi_app, host="127.0.0.1", port=8000, log_level="warning")
-            server = uvicorn.Server(config)
-            server.install_signal_handlers = lambda: None
-            asyncio.run(server.serve())
-        except Exception as e:
-            print(f"Error starting background backend: {e}")
+        def _run_server():
+            global _backend_error
+            try:
+                import asyncio
+                import uvicorn
+                from backend.config import get_settings
+                from backend.main import app as fastapi_app
 
-    server_thread = threading.Thread(target=_run_server, daemon=True)
-    server_thread.start()
+                get_settings.cache_clear()
+                config = uvicorn.Config(fastapi_app, host="127.0.0.1", port=8000, log_level="warning")
+                server = uvicorn.Server(config)
+                server.install_signal_handlers = lambda: None
+                asyncio.run(server.serve())
+            except Exception as e:
+                _backend_error = str(e)
+                print(f"Error starting background backend: {e}")
 
-    # Wait up to 20 seconds for backend to become healthy (cold start on Streamlit Cloud)
-    for _ in range(40):
+        server_thread = threading.Thread(target=_run_server, daemon=True)
+        server_thread.start()
+
+    # Wait up to 25 seconds for backend to become healthy (cold start on Streamlit Cloud)
+    for _ in range(50):
         try:
             r = httpx.get("http://127.0.0.1:8000/api/v1/health", timeout=1.0)
             if r.status_code == 200:
@@ -69,7 +77,8 @@ def ensure_backend_running():
     return False
 
 
-ensure_backend_running()
+if not ensure_backend_running() and _backend_error:
+    st.warning(f"Backend startup error: {_backend_error}")
 
 # ── Dynamic Glassmorphic Dark-Ambient Theme ────────────────────────
 st.markdown("""
