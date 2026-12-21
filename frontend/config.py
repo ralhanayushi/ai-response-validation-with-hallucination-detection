@@ -21,7 +21,7 @@ def _get_api_base() -> str:
     if url:
         return url.rstrip("/")
 
-    # 3. Local development fallback
-    return "http://localhost:8000/api/v1"
+    # 3. Local / embedded backend fallback (127.0.0.1 avoids IPv6 ::1 mismatch on Linux)
+    return "http://127.0.0.1:8000/api/v1"
 
 API_BASE = _get_api_base()
